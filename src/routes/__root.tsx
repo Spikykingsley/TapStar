@@ -216,7 +216,7 @@ function MainAppAds() {
 function Gate() {
   const tg = useTelegram();
   const path = useRouterState({ select: (st) => st.location.pathname });
-  const open = ["/privacy", "/terms", "/about", "/preview"].includes(path);
+  const open = ["/privacy", "/terms", "/about", "/preview", "/spin"].includes(path);
   if (tg.ready && tg.needsLogin && !open) {
     if (path === "/") return <PublicWebsite />;
     return <WebLogin />;
