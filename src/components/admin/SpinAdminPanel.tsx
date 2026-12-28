@@ -17,6 +17,7 @@ import {
   adminSpinLastWalletFn,
   adminSpinPlayerInfo,
   adminSpinPlayersList,
+  adminSpinSetNamePermission,
   adminSpinWithdrawForFn,
 } from "@/lib/spin.functions";
 import type { SpinPlayerSort, TurtlePlayerPick } from "@/lib/spin.server";
@@ -385,6 +386,25 @@ function SpinPlayers({ passcode, onErr, cfg }: { passcode: string; onErr: (e: un
                     <p className="text-muted-foreground">Loading…</p>
                   ) : (
                     <>
+                      <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 p-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold">Allow custom withdrawal proof name</p>
+                          <p className="text-muted-foreground">Only enabled players can enter a display name when requesting a withdrawal.</p>
+                        </div>
+                        <Switch
+                          checked={detail.player.allowWithdrawalNameChange}
+                          onCheckedChange={async (enabled) => {
+                            try {
+                              await adminSpinSetNamePermission({ data: { passcode, initData: tgInit(), tgId: p.tg_id, enabled } });
+                              setDetail((d) => d ? { ...d, player: { ...d.player, allowWithdrawalNameChange: enabled } } : d);
+                              toast.success(enabled ? "Player can now choose a payout proof name" : "Custom payout proof name disabled");
+                              void load();
+                            } catch (e) {
+                              onErr(e);
+                            }
+                          }}
+                        />
+                      </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div className="rounded-lg bg-muted/40 p-2">Balance: <b>{fmtCoins(detail.player.coins)}</b> (≈ {coinsToTon(detail.player.coins, cfg.coinsPerTon)} TON)</div>
                         <div className="rounded-lg bg-muted/40 p-2">Won in total: <b>{fmtCoins(detail.player.totalWon)}</b></div>
@@ -652,10 +672,11 @@ export function SpinAdminPanel({ passcode, onErr }: { passcode: string; onErr: (
                         Approve & send {Number(w.ton)} TON now
                       </Button>
                     )}
+                    <p className="text-xs text-muted-foreground">Approve manually after you send the payment. The transaction hash is optional; paste it if you have one.</p>
                     <div className="flex gap-2">
                       <Input placeholder="Tx hash (optional)" value={txFor[w.id] ?? ""} onChange={(e) => setTxFor({ ...txFor, [w.id]: e.target.value })} />
                       <Button size="sm" variant="secondary" disabled={busy} onClick={() => decide(w.id, "paid")}>
-                        Mark paid
+                        Approve & mark paid
                       </Button>
                     </div>
                     <Button size="sm" variant="destructive" className="w-full" disabled={busy} onClick={() => decide(w.id, "reject")}>
