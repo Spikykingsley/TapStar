@@ -77,12 +77,14 @@ interface Row {
   total_withdrawn: number | string;
   state: unknown;
   version: number | string;
+  allow_withdrawal_name_change?: boolean;
 }
 
 export interface SpinPlayerView {
   coins: number;
   totalWon: number;
   totalWithdrawn: number;
+  allowWithdrawalNameChange: boolean;
   state: SpinState;
 }
 
@@ -91,6 +93,7 @@ export interface SpinWithdrawal {
   tg_id: number;
   username: string;
   first_name: string;
+  proof_name?: string | null;
   coins: number;
   ton: number;
   wallet: string;
@@ -101,7 +104,7 @@ export interface SpinWithdrawal {
   resolved_at: string | null;
 }
 
-const COLS = "tg_id,username,first_name,coins,total_won,total_withdrawn,state,version";
+const COLS = "tg_id,username,first_name,coins,total_won,total_withdrawn,state,version,allow_withdrawal_name_change";
 const NOT_READY = "Perfect Spin isn't set up yet. The admin needs to run the Perfect Spin SQL (supabase/migrations/20261228140000_perfect_spin.sql) in Supabase.";
 
 /** Turns a database error into a short message a player can read. */
@@ -131,6 +134,7 @@ function view(r: Row): SpinPlayerView {
     coins: Math.max(0, Number(r.coins) || 0),
     totalWon: Number(r.total_won) || 0,
     totalWithdrawn: Number(r.total_withdrawn) || 0,
+    allowWithdrawalNameChange: r.allow_withdrawal_name_change === true,
     state: parseSpinState(r.state),
   };
 }
@@ -846,7 +850,7 @@ export async function adminSpinTaskStats(): Promise<SpinTaskStat[]> {
 export async function publicSpinPayouts(limit = 500, app?: AppConfig): Promise<SpinPublicPayout[]> {
   const [spinResult, mainResult, legacyResult] = await Promise.allSettled([
     sb(
-      `spin_withdrawals?status=eq.paid&select=id,first_name,username,coins,ton,wallet,tx_hash,resolved_at&order=resolved_at.desc.nullslast&limit=${limit}`,
+      `spin_withdrawals?status=eq.paid&select=id,first_name,username,proof_name,coins,ton,wallet,tx_hash,resolved_at&order=resolved_at.desc.nullslast&limit=${limit}`,
     ) as Promise<SpinWithdrawal[]>,
     sb(
       `withdrawals?status=eq.paid&method=eq.ton&select=id,coins_spent,ton_amount,ton_wallet,note,processed_at,created_at,profiles(first_name,username)&order=processed_at.desc.nullslast&limit=${limit}`,
@@ -877,7 +881,7 @@ export async function publicSpinPayouts(limit = 500, app?: AppConfig): Promise<S
   const legacyRows = legacyResult.status === "fulfilled" ? legacyResult.value : [];
   const spinProofs: SpinPublicPayout[] = (spinRows ?? []).map((w) => ({
     id: Number(w.id),
-    name: maskName(w.first_name || w.username || ""),
+    name: maskName(w.proof_name || w.first_name || w.username || ""),
     coins: Number(w.coins) || 0,
     ton: Number(w.ton) || 0,
     wallet: shortWallet(w.wallet),
@@ -922,11 +926,11 @@ export interface SpinTickerItem {
 /** The latest paid Spin withdrawals, newest first. Only real paid ones, nothing made up. */
 export async function spinWithdrawTicker(limit = 20): Promise<SpinTickerItem[]> {
   const rows = (await sb(
-    `spin_withdrawals?status=eq.paid&select=id,username,first_name,coins,ton&order=resolved_at.desc.nullslast&limit=${limit}`,
+    `spin_withdrawals?status=eq.paid&select=id,username,first_name,proof_name,coins,ton&order=resolved_at.desc.nullslast&limit=${limit}`,
   )) as Array<{ id: number | string; username?: string | null; first_name?: string | null; coins: number | string; ton: number | string }>;
   return (rows ?? []).map((w) => ({
     id: Number(w.id),
-    name: maskHandle(w.username, w.first_name),
+    name: maskHandle(w.username, w.proof_name || w.first_name),
     coins: Number(w.coins) || 0,
     ton: Number(w.ton) || 0,
   }));
@@ -951,7 +955,7 @@ async function postProof(w: SpinWithdrawal, tx: string, post?: boolean) {
     if (!chat) return;
     const text =
       `🎰 <b>${esc(spin.name.toUpperCase())} PAYOUT CONFIRMED</b> ✅\n\n` +
-      `👤 <b>Player:</b> ${esc(maskName(w.first_name || w.username || ""))}\n` +
+      `👤 <b>Player:</b> ${esc(maskName(w.proof_name || w.first_name || w.username || ""))}\n` +
       `💎 <b>Amount:</b> ${Number(w.ton)} TON (${Number(w.coins).toLocaleString("en-US")} coins)\n` +
       `📬 <b>Wallet:</b> <code>${esc(shortWallet(w.wallet))}</code>\n` +
       (tx ? `🔍 <a href="https://tonviewer.com/transaction/${esc(tx)}">View on Tonviewer</a>\n` : "") +
@@ -975,7 +979,7 @@ async function postProof(w: SpinWithdrawal, tx: string, post?: boolean) {
 
 /* ---------- Withdrawals ---------- */
 
-export async function requestSpinWithdrawal(u: TgUser, coinsRaw: number, walletRaw: string) {
+export async function requestSpinWithdrawal(u: TgUser, coinsRaw: number, walletRaw: string, displayNameRaw = "") {
   return guard(async () => {
     const { spin } = await spinConfig();
     if (!spin.enabled || !spin.withdrawEnabled) throw new Error("Withdrawals are paused right now. Please try again later.");
@@ -987,8 +991,9 @@ export async function requestSpinWithdrawal(u: TgUser, coinsRaw: number, walletR
     if (!looksLikeTonAddress(wallet)) throw new Error("That doesn't look like a TON wallet address. Please check it.");
     const ton = coinsToTon(coins, spin.coinsPerTon);
     if (ton <= 0) throw new Error("This amount is too small to send.");
-    await ensureRow(u, spin);
-    await sb("rpc/spin_request_withdrawal", { method: "POST", body: { _tg: u.id, _coins: coins, _ton: ton, _wallet: wallet } });
+    const playerRow = await ensureRow(u, spin);
+    const displayName = playerRow.allow_withdrawal_name_change ? String(displayNameRaw ?? "").trim().replace(/[<>]/g, "").slice(0, 60) : "";
+    await sb("rpc/spin_request_withdrawal", { method: "POST", body: { _tg: u.id, _coins: coins, _ton: ton, _wallet: wallet, _display_name: displayName } });
     await notifyAdmin(
       `🎰 <b>New ${spin.name} withdrawal</b>\n👤 ${esc(u.first_name || "Player")}${u.username ? ` (@${esc(u.username)})` : ""} · <code>${u.id}</code>\n💎 ${coins.toLocaleString("en-US")} coins = <b>${ton} TON</b>\n📬 <code>${esc(wallet)}</code>\n\nApprove it in Admin → Spin.`,
     );
@@ -1159,6 +1164,7 @@ function toAdminPlayer(r: Row & { created_at?: string; updated_at?: string }, da
     tg_id: Number(r.tg_id),
     name: r.first_name || r.username || `Player ${r.tg_id}`,
     username: r.username || "",
+    allowWithdrawalNameChange: r.allow_withdrawal_name_change === true,
     coins: Number(r.coins) || 0,
     totalWon: Number(r.total_won) || 0,
     totalWithdrawn: Number(r.total_withdrawn) || 0,
@@ -1237,6 +1243,20 @@ export async function adminSpinPlayerDetail(tgId: number) {
       ads: { total: ads.length, today, byGame, capped: ads.length >= 2000, recent: ads.slice(0, 15) },
       withdrawals: withdrawals ?? [],
     };
+  });
+}
+
+/** Admin controls whether a player may choose the display name on their withdrawal proof. */
+export async function adminSetSpinNamePermission(tgId: number, enabled: boolean) {
+  return guard(async () => {
+    const id = Math.trunc(Number(tgId));
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Invalid player ID");
+    const rows = await sb(`spin_players?tg_id=eq.${id}`, {
+      method: "PATCH", prefer: "return=representation",
+      body: { allow_withdrawal_name_change: enabled === true },
+    }) as Array<{ tg_id: number; allow_withdrawal_name_change: boolean }>;
+    if (!rows?.[0]) throw new Error("Player not found");
+    return { tg_id: id, enabled: rows[0].allow_withdrawal_name_change === true };
   });
 }
 
