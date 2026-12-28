@@ -854,11 +854,12 @@ export async function publicSpinPayouts(limit = 500, app?: AppConfig): Promise<S
       profiles?: { first_name?: string | null; username?: string | null } | null;
     }>>,
     sb(
-      `spin_legacy_payout_proofs?source_app=eq.Ninja%20Turtle&select=source_withdrawal_id,first_name,amount,address,tx_hash,paid_at,hide_name&order=paid_at.desc&limit=${limit}`,
+      `spin_legacy_payout_proofs?source_app=eq.Ninja%20Turtle&select=source_withdrawal_id,first_name,amount,ton_amount,address,tx_hash,paid_at,hide_name&order=paid_at.desc&limit=${limit}`,
     ) as Promise<Array<{
       source_withdrawal_id: string;
       first_name: string | null;
       amount: number | string;
+      ton_amount: number | string;
       address: string;
       tx_hash: string;
       paid_at: string;
@@ -888,12 +889,11 @@ export async function publicSpinPayouts(limit = 500, app?: AppConfig): Promise<S
   }));
   // Historical Ninja Turtle records are copied as original paid receipts. Keep their
   // Mutagen amount and the user's original hide-name preference; link every tx hash.
-  const mutagenPerTon = Math.max(1, Number(app?.payout?.mutagenPerTon) || 126969);
   const legacyProofs: SpinPublicPayout[] = (legacyRows ?? []).map((w) => ({
     id: `ninja-turtle-${w.source_withdrawal_id}`,
     name: w.hide_name ? "Anonymous Turtle" : (w.first_name || "Turtle Player"),
     coins: Number(w.amount) || 0,
-    ton: (Number(w.amount) || 0) / mutagenPerTon,
+    ton: Number(w.ton_amount) || 0,
     wallet: shortWallet(w.address || ""),
     tx_hash: w.tx_hash || null,
     paid_at: w.paid_at,
