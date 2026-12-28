@@ -930,7 +930,7 @@ export async function spinWithdrawTicker(limit = 20): Promise<SpinTickerItem[]> 
   )) as Array<{ id: number | string; username?: string | null; first_name?: string | null; proof_name?: string | null; coins: number | string; ton: number | string }>;
   return (rows ?? []).map((w) => ({
     id: Number(w.id),
-    name: maskHandle(w.username, w.proof_name || w.first_name),
+    name: maskName(w.proof_name || w.first_name || w.username || ""),
     coins: Number(w.coins) || 0,
     ton: Number(w.ton) || 0,
   }));
