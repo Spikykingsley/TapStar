@@ -927,7 +927,7 @@ export interface SpinTickerItem {
 export async function spinWithdrawTicker(limit = 20): Promise<SpinTickerItem[]> {
   const rows = (await sb(
     `spin_withdrawals?status=eq.paid&select=id,username,first_name,proof_name,coins,ton&order=resolved_at.desc.nullslast&limit=${limit}`,
-  )) as Array<{ id: number | string; username?: string | null; first_name?: string | null; coins: number | string; ton: number | string }>;
+  )) as Array<{ id: number | string; username?: string | null; first_name?: string | null; proof_name?: string | null; coins: number | string; ton: number | string }>;
   return (rows ?? []).map((w) => ({
     id: Number(w.id),
     name: maskHandle(w.username, w.proof_name || w.first_name),
@@ -1135,6 +1135,7 @@ export interface SpinAdminPlayer {
   coins: number;
   totalWon: number;
   totalWithdrawn: number;
+  allowWithdrawalNameChange: boolean;
   joined: string;
   lastSeen: string;
   playsToday: number;
