@@ -920,6 +920,9 @@ export function SpinAdminPanel({ passcode, onErr }: { passcode: string; onErr: (
       <Panel>
         <h3 className="mb-3 font-display text-lg">🛡️ Payout proofs</h3>
         <div className="space-y-3">
+          <Row label="Show payout proofs" hint="Master switch matching TapStar. Turn this OFF to hide the public proof banner and payout list everywhere.">
+            <Switch checked={cfg.proofs.enabled} onCheckedChange={(enabled) => patch({ proofs: { ...cfg.proofs, enabled } })} />
+          </Row>
           <Row label="Payout proof banner" hint="Shows 'Official Payout Proofs' with the channel link on the Play and Wallet screens.">
             <Switch checked={cfg.proofs.showBanner} onCheckedChange={(showBanner) => patch({ proofs: { ...cfg.proofs, showBanner } })} />
           </Row>
