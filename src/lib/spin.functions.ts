@@ -215,11 +215,11 @@ export const claimSpinSponsorFn = createServerFn({ method: "POST" })
   });
 
 export const requestSpinWithdraw = createServerFn({ method: "POST" })
-  .inputValidator((d: { initData: string; coins: number; wallet: string }) => d)
+  .inputValidator((d: { initData: string; coins: number; wallet: string; displayName?: string }) => d)
   .handler(async ({ data }) => {
     const u = await user(data.initData);
     const { requestSpinWithdrawal } = await import("./spin.server");
-    return requestSpinWithdrawal(u, Number(data.coins), String(data.wallet ?? ""));
+    return requestSpinWithdrawal(u, Number(data.coins), String(data.wallet ?? ""), String(data.displayName ?? ""));
   });
 
 /* ---------- Admin ---------- */
@@ -281,6 +281,14 @@ export const adminSpinDecide = createServerFn({ method: "POST" })
       typeof data.post === "boolean" ? data.post : undefined,
     );
     return { ok: true };
+  });
+
+export const adminSpinSetNamePermission = createServerFn({ method: "POST" })
+  .inputValidator((d: { passcode: string; initData: string; tgId: number; enabled: boolean }) => d)
+  .handler(async ({ data }) => {
+    await admin(data.passcode, data.initData);
+    const { adminSetSpinNamePermission } = await import("./spin.server");
+    return adminSetSpinNamePermission(Number(data.tgId), data.enabled === true);
   });
 
 export const adminSpinAdjust = createServerFn({ method: "POST" })
