@@ -64,6 +64,8 @@ export interface SpinPublicPayout {
   wallet: string;
   tx_hash: string | null;
   paid_at: string | null;
+  source_app?: string;
+  currency_label?: string;
 }
 
 interface Row {
@@ -835,8 +837,8 @@ export async function adminSpinTaskStats(): Promise<SpinTaskStat[]> {
 /* ---------- Payout proofs ---------- */
 
 /** Recent paid TON withdrawals from Perfect Spin and the main TapStar app. */
-export async function publicSpinPayouts(limit = 50, _app?: AppConfig): Promise<SpinPublicPayout[]> {
-  const [spinResult, mainResult] = await Promise.allSettled([
+export async function publicSpinPayouts(limit = 500, app?: AppConfig): Promise<SpinPublicPayout[]> {
+  const [spinResult, mainResult, legacyResult] = await Promise.allSettled([
     sb(
       `spin_withdrawals?status=eq.paid&select=id,first_name,username,coins,ton,wallet,tx_hash,resolved_at&order=resolved_at.desc.nullslast&limit=${limit}`,
     ) as Promise<SpinWithdrawal[]>,
@@ -851,9 +853,21 @@ export async function publicSpinPayouts(limit = 50, _app?: AppConfig): Promise<S
       created_at: string;
       profiles?: { first_name?: string | null; username?: string | null } | null;
     }>>,
+    sb(
+      `spin_legacy_payout_proofs?source_app=eq.Ninja%20Turtle&select=source_withdrawal_id,first_name,amount,address,tx_hash,paid_at,hide_name&order=paid_at.desc&limit=${limit}`,
+    ) as Promise<Array<{
+      source_withdrawal_id: string;
+      first_name: string | null;
+      amount: number | string;
+      address: string;
+      tx_hash: string;
+      paid_at: string;
+      hide_name: boolean;
+    }>>,
   ]);
   const spinRows = spinResult.status === "fulfilled" ? spinResult.value : [];
   const mainRows = mainResult.status === "fulfilled" ? mainResult.value : [];
+  const legacyRows = legacyResult.status === "fulfilled" ? legacyResult.value : [];
   const spinProofs: SpinPublicPayout[] = (spinRows ?? []).map((w) => ({
     id: Number(w.id),
     name: maskName(w.first_name || w.username || ""),
@@ -872,7 +886,21 @@ export async function publicSpinPayouts(limit = 50, _app?: AppConfig): Promise<S
     tx_hash: null,
     paid_at: w.processed_at || w.created_at,
   }));
-  return [...spinProofs, ...mainProofs]
+  // Historical Ninja Turtle records are copied as original paid receipts. Keep their
+  // Mutagen amount and the user's original hide-name preference; link every tx hash.
+  const mutagenPerTon = Math.max(1, Number(app?.payout?.mutagenPerTon) || 126969);
+  const legacyProofs: SpinPublicPayout[] = (legacyRows ?? []).map((w) => ({
+    id: `ninja-turtle-${w.source_withdrawal_id}`,
+    name: w.hide_name ? "Anonymous Turtle" : (w.first_name || "Turtle Player"),
+    coins: Number(w.amount) || 0,
+    ton: (Number(w.amount) || 0) / mutagenPerTon,
+    wallet: shortWallet(w.address || ""),
+    tx_hash: w.tx_hash || null,
+    paid_at: w.paid_at,
+    source_app: "Ninja Turtle",
+    currency_label: "Mutagen",
+  }));
+  return [...spinProofs, ...mainProofs, ...legacyProofs]
     .sort((x, y) => new Date(y.paid_at || 0).getTime() - new Date(x.paid_at || 0).getTime())
     .slice(0, limit);
 }
