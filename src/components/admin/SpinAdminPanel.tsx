@@ -744,6 +744,11 @@ export function SpinAdminPanel({ passcode, onErr }: { passcode: string; onErr: (
             <p className="text-sm font-semibold">Ads per day (0 = no limit)</p>
             <Input value={cfg.adReward.dailyLimit} inputMode="numeric" onChange={(e) => patch({ adReward: { ...cfg.adReward, dailyLimit: num(e.target.value) } })} />
           </div>
+          <div className="col-span-2">
+            <p className="text-sm font-semibold">Adsgram cooldown (seconds)</p>
+            <Input value={cfg.adReward.adsgramCooldownSeconds} inputMode="numeric" onChange={(e) => patch({ adReward: { ...cfg.adReward, adsgramCooldownSeconds: Math.min(86400, num(e.target.value)) } })} />
+            <p className="text-xs text-muted-foreground">Minimum wait between Adsgram ads in this Watch Ads button. Set 0 to disable. This does not affect Monetag ads or game ads.</p>
+          </div>
         </div>
       </Panel>
 
