@@ -30,7 +30,7 @@ export const getSpinHome = createServerFn({ method: "POST" })
     let payouts: import("./spin.server").SpinPublicPayout[] = [];
     if (spin.proofs.enabled && spin.proofs.showPublic) {
       try {
-        payouts = await s.publicSpinPayouts(50, app);
+        payouts = await s.publicSpinPayouts(500, app);
       } catch {
         payouts = [];
       }
