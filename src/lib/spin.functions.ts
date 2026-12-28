@@ -28,7 +28,7 @@ export const getSpinHome = createServerFn({ method: "POST" })
     const topupOpen = spin.topup.enabled && !!s.spinTopupWallet(app, spin);
     // Payout proofs everyone can see (also before signing in).
     let payouts: import("./spin.server").SpinPublicPayout[] = [];
-    if (spin.proofs.showPublic) {
+    if (spin.proofs.enabled && spin.proofs.showPublic) {
       try {
         payouts = await s.publicSpinPayouts(50, app);
       } catch {
@@ -43,8 +43,8 @@ export const getSpinHome = createServerFn({ method: "POST" })
     }
     const proofs = {
       ticker,
-      showBanner: spin.proofs.showBanner,
-      showPublic: spin.proofs.showPublic,
+      showBanner: spin.proofs.enabled && spin.proofs.showBanner,
+      showPublic: spin.proofs.enabled && spin.proofs.showPublic,
       channelUrl: s.spinProofUrl(app, spin),
       payouts,
     };
