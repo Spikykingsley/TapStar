@@ -58,6 +58,8 @@ export interface SpinAdReward {
   coins: number;
   /** Ads a player can watch for coins per day (0 = no limit). */
   dailyLimit: number;
+  /** Minimum seconds between Adsgram Watch Ads rewards (0 = off). */
+  adsgramCooldownSeconds: number;
 }
 
 /**
@@ -250,7 +252,7 @@ export const DEFAULT_SPIN: SpinConfig = {
       { min: 11, max: 12, coins: 173 },
     ],
   },
-  adReward: { enabled: true, coins: 50, dailyLimit: 10 },
+  adReward: { enabled: true, coins: 50, dailyLimit: 10, adsgramCooldownSeconds: 0 },
   coin: { winCoins: 250, loseCoins: 10, winChancePct: 50 },
   coinsPerTon: 1_000_000,
   minWithdrawCoins: 500_000,
@@ -342,6 +344,7 @@ export function normalizeSpin(raw: unknown): SpinConfig {
       enabled: typeof r.adReward?.enabled === "boolean" ? r.adReward.enabled : d.adReward.enabled,
       coins: int(r.adReward?.coins, 0, 1_000_000_000, d.adReward.coins),
       dailyLimit: int(r.adReward?.dailyLimit, 0, 100_000, d.adReward.dailyLimit),
+      adsgramCooldownSeconds: int(r.adReward?.adsgramCooldownSeconds, 0, 86_400, d.adReward.adsgramCooldownSeconds),
     },
     coin: {
       winCoins: int(r.coin?.winCoins, 0, 1_000_000_000, d.coin.winCoins),
