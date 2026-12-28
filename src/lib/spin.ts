@@ -32,6 +32,8 @@ export interface SpinGameSettings {
 
 /** Payout proofs on the Spin screens and in its Telegram channel. */
 export interface SpinProofs {
+  /** Master switch matching TapStar's Show Proofs control. */
+  enabled: boolean;
   /** "Official payout proofs" banner with the channel link. */
   showBanner: boolean;
   /** List of recent paid withdrawals everyone can see. */
@@ -253,7 +255,7 @@ export const DEFAULT_SPIN: SpinConfig = {
   coinsPerTon: 1_000_000,
   minWithdrawCoins: 500_000,
   withdrawEnabled: true,
-  proofs: { showBanner: true, showPublic: true, channel: "", postToChannel: true },
+  proofs: { enabled: true, showBanner: true, showPublic: true, channel: "", postToChannel: true },
   topPrize: { enabled: true, minStake: 300, maxStake: 100_000, payoutPct: 90, dailyLimit: 0 },
   topup: { enabled: true, coinsPerTon: 1_000_000, minTon: 0.1, wallet: "" },
   referral: { enabled: true, friendBonus: 500, activePlays: 10, activeBonus: 2000, topupPct: 5 },
@@ -350,6 +352,7 @@ export function normalizeSpin(raw: unknown): SpinConfig {
     minWithdrawCoins: int(r.minWithdrawCoins, 1, 1_000_000_000_000, d.minWithdrawCoins),
     withdrawEnabled: typeof r.withdrawEnabled === "boolean" ? r.withdrawEnabled : d.withdrawEnabled,
     proofs: {
+      enabled: typeof r.proofs?.enabled === "boolean" ? r.proofs.enabled : d.proofs.enabled,
       showBanner: typeof r.proofs?.showBanner === "boolean" ? r.proofs.showBanner : d.proofs.showBanner,
       showPublic: typeof r.proofs?.showPublic === "boolean" ? r.proofs.showPublic : d.proofs.showPublic,
       channel: cleanChannel(r.proofs?.channel),
