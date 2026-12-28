@@ -395,18 +395,33 @@ function SpinPage() {
         )}
 
         {home && cfg && !home.player && (
-          <div className="mt-6 space-y-4 rounded-3xl border border-amber-300/30 bg-violet-950/60 p-6 text-center">
-            <p className="text-6xl">🎰</p>
-            <p className="font-display text-2xl text-amber-300">Open {cfg.name} in Telegram</p>
-            <p className="text-sm text-violet-100/80">Spin the wheel, roll the dice and win coins you can withdraw as TON.</p>
-            {cfg.botUsername && (
-              <a
-                href={`https://t.me/${cfg.botUsername}`}
-                className="block rounded-2xl bg-gradient-to-b from-yellow-300 to-orange-500 py-3 font-display text-lg text-[#3b1600]"
-              >
-                Open @{cfg.botUsername}
-              </a>
-            )}
+          <div className="mt-6 space-y-4">
+            <section className="rounded-3xl border border-amber-300/30 bg-violet-950/60 p-5 text-center">
+              <div className="mb-3 inline-flex rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[10px] font-black tracking-[0.2em] text-amber-200">PUBLIC PREVIEW · DEMO MODE</div>
+              <p className="text-6xl">🎰</p>
+              <p className="mt-2 font-display text-2xl text-amber-300">{cfg.name}</p>
+              <p className="mt-2 text-sm text-violet-100/80">Explore the games and payout information without signing in. Demo visitors cannot play for rewards, create balances, deposit or withdraw.</p>
+              {cfg.botUsername && (
+                <a
+                  href={`https://t.me/${cfg.botUsername}`}
+                  className="mt-4 block rounded-2xl bg-gradient-to-b from-yellow-300 to-orange-500 py-3 font-display text-lg text-[#3b1600]"
+                >
+                  Open @{cfg.botUsername} in Telegram
+                </a>
+              )}
+            </section>
+            <section className="rounded-3xl border border-violet-400/25 bg-violet-950/50 p-4">
+              <h2 className="mb-3 font-display text-lg text-amber-200">Explore the games</h2>
+              <div className="grid grid-cols-2 gap-2">
+                {enabledGames.map((id) => (
+                  <div key={id} className="rounded-2xl border border-white/10 bg-white/5 p-3">
+                    <div className="text-2xl">{SPIN_GAME_INFO[id].emoji}</div>
+                    <div className="mt-1 text-sm font-bold text-violet-50">{SPIN_GAME_INFO[id].name}</div>
+                    <div className="mt-1 text-[10px] text-violet-200/70">Demo preview · Sign in through Telegram to play</div>
+                  </div>
+                ))}
+              </div>
+            </section>
           </div>
         )}
 
