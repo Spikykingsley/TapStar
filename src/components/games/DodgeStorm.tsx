@@ -50,6 +50,7 @@ export function DodgeStorm({
           id: id++,
           x: Math.random() * (100 - w),
           y: -8,
+          w,
           // Percent of the playfield per millisecond: about 12%/second
           // at the start, increasing gradually as the score rises.
           speed: 0.012 * difficulty,
