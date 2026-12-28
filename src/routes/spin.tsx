@@ -819,6 +819,7 @@ function Wallet({
   const cfg = home.config;
   const coins = home.player?.coins ?? 0;
   const [amount, setAmount] = useState("");
+  const [proofName, setProofName] = useState("");
   const [wallet, setWallet] = useState(() => {
     try {
       return localStorage.getItem("spin_wallet") ?? "";
@@ -848,12 +849,13 @@ function Wallet({
     }
     setSending(true);
     try {
-      const r = await requestSpinWithdraw({ data: { initData, coins: n, wallet: wallet.trim() } });
+      const r = await requestSpinWithdraw({ data: { initData, coins: n, wallet: wallet.trim(), displayName: proofName.trim() } });
       try {
         localStorage.setItem("spin_wallet", wallet.trim());
       } catch {}
       toast.success(`Withdrawal of ${r.ton} TON sent for approval.`);
       setAmount("");
+      setProofName("");
       onChanged();
     } catch (e) {
       toast.error(errText(e));
@@ -910,6 +912,19 @@ function Wallet({
               </div>
               {n > 0 && <p className="mt-1 text-xs text-violet-200/80">You'll get {coinsToTon(n, cfg.coinsPerTon)} TON</p>}
             </div>
+            {home.player?.allowWithdrawalNameChange && (
+              <div>
+                <label className="text-xs font-bold text-violet-200">Name to show on payout proof</label>
+                <input
+                  value={proofName}
+                  maxLength={60}
+                  onChange={(e) => setProofName(e.target.value.replace(/[<>]/g, ""))}
+                  placeholder="Enter the name you want displayed"
+                  className="mt-1 w-full rounded-xl border border-violet-400/30 bg-black/30 px-3 py-2.5 text-white placeholder:text-violet-300/50 focus:border-amber-300 focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-violet-200/70">This changes only the name shown on your payout proof, not your account or wallet.</p>
+              </div>
+            )}
             <div>
               <label className="text-xs font-bold text-violet-200">TON wallet address</label>
               <input
