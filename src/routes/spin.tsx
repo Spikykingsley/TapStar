@@ -1354,7 +1354,7 @@ function WatchAds({
 function PublicPayouts({ list, url, coinsPerTon }: { list: Home["proofs"]["payouts"]; url: string; coinsPerTon: number }) {
   return (
     <div>
-      <p className="mb-3 text-[11px] text-violet-200/70">Recent verified payouts, confirmed on the TON blockchain. Coins are paid at {fmtCoins(coinsPerTon)} coins = 1 TON.</p>
+      <p className="mb-3 text-[11px] text-violet-200/70">Historical verified Ninja Turtle payouts and current Perfect Spin payouts. Ninja Turtle amounts remain in Mutagen; every receipt includes its TON transaction link.</p>
       {list.length === 0 ? (
         <p className="rounded-2xl bg-white/5 p-3 text-center text-sm text-violet-100/70">
           The first payouts will show here.
@@ -1383,7 +1383,7 @@ function PublicPayouts({ list, url, coinsPerTon }: { list: Home["proofs"]["payou
                 <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-bold text-emerald-300">✅ Paid</span>
               </div>
               <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-violet-200/70">
-                <span>{fmtCoins(p.coins)} coins</span>
+                <span>{fmtCoins(p.coins)} {p.currency_label || "coins"}{p.source_app ? ` · ${p.source_app}` : ""}</span>
                 <span>{p.paid_at ? new Date(p.paid_at).toLocaleDateString() : ""}</span>
               </div>
               {p.tx_hash && (
