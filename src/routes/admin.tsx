@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SpinAdminPanel } from "@/components/admin/SpinAdminPanel";
 import { Switch } from "@/components/ui/switch";
 import { useTelegram } from "@/hooks/useTelegram";
 import { setIsAdmin, setSettings, useIsAdmin } from "@/hooks/useProfile";
@@ -169,7 +170,8 @@ function AdminPage() {
             <TabsTrigger value="proofs">Proofs</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
-          <TabsList className="mt-2 grid w-full grid-cols-2">
+          <TabsList className="mt-2 grid w-full grid-cols-3">
+            <TabsTrigger value="spin">Spin</TabsTrigger>
             <TabsTrigger value="ai">AI</TabsTrigger>
             <TabsTrigger value="team">Team</TabsTrigger>
           </TabsList>
@@ -213,6 +215,9 @@ function AdminPage() {
             ) : (
               <Card className="text-center text-sm text-muted-foreground">Loading settings…</Card>
             )}
+          </TabsContent>
+          <TabsContent value="spin" className="mt-4 space-y-3">
+            <SpinAdminPanel passcode="" onErr={(e) => toast.error(e instanceof Error ? e.message : String(e))} />
           </TabsContent>
           <TabsContent value="ai" className="mt-4 space-y-3">
             {draft && <AiSwitchCard value={draft} initData={tg.initData} onSaved={saved} />}

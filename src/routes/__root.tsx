@@ -200,6 +200,18 @@ function AdScripts() {
   return null;
 }
 
+/** TapStar's own ads stay off the Perfect Spin space, which has its own ad blocks. */
+function MainAppAds() {
+  const path = useRouterState({ select: (st) => st.location.pathname });
+  if (path === "/spin" || path.startsWith("/spin/")) return null;
+  return (
+    <>
+      <AdScripts />
+      <AutomaticInterstitials />
+    </>
+  );
+}
+
 /** In a normal browser, players sign in first; inside Telegram nothing changes. Legal pages stay open. */
 function Gate() {
   const tg = useTelegram();
@@ -284,8 +296,7 @@ function RootComponent() {
       <div className="mx-auto flex min-h-screen max-w-md flex-col">
         <Gate />
       </div>
-      <AdScripts />
-      <AutomaticInterstitials />
+      <MainAppAds />
       <Toaster position="top-center" theme="dark" richColors closeButton={false} />
     </QueryClientProvider>
   );
