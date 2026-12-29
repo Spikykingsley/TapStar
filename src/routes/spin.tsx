@@ -1185,7 +1185,7 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon }: { initial: TickerIte
           key: String(w.id),
           text: (
             <>
-              🎉 <b className="text-amber-200">{w.name}</b> withdrew <b className="text-amber-300">{fmtCoins(w.coins)} MUT</b>
+              🎉 <b className="text-amber-200">{w.name}</b> {w.status === "paid" ? "withdrew" : "requested a withdrawal of"} <b className="text-amber-300">{fmtCoins(w.coins)} MUT</b>
               {w.ton > 0 && <span className="text-emerald-300"> ({w.ton} TON)</span>}
             </>
           ),
