@@ -71,3 +71,16 @@ TapStar Casino is a second space like Perfect Spin, opened by its own Telegram b
 4. Optional server secret `CASINO_BOT_TOKEN`: lets the Casino bot check channel tasks, message players and post payout proofs. `TONCENTER_API_KEY` is shared with Spin.
 
 Player invite links: `https://t.me/<CasinoBotUsername>?startapp=ref_<player id>`.
+
+## TapStar Arcade (`/arcade`)
+
+TapStar Arcade is a third space like Perfect Spin and Casino, opened by its own Telegram bot, with its own players, coins, TON top-ups (Buy coins) and TON withdrawals, managed in **Admin → Arcade**. Games are skill games: Stack Tower, Fruit Slice, Flappy Ninja, 2048 and Snake. Coins come from the score (coins per point, capped per game). Challenge lets players put in coins and win them times the multiplier by reaching a target score. Each game has a weekly leaderboard (Monday–Sunday) with coin prizes the admin pays from Admin → Arcade.
+
+1. Run `supabase/migrations/20261229190000_arcade.sql` once in Supabase → SQL Editor.
+2. Create a bot in BotFather and set its Mini App URL to `https://<your-app>/arcade` (Admin → Arcade shows the exact link).
+3. In Admin → Arcade, enter the bot ID and username, the TON wallet for top-ups, and the coin rates.
+4. Optional server secret `ARCADE_BOT_TOKEN`: lets the Arcade bot check channel tasks, message players and post payout proofs.
+
+Scores are played on the phone and checked by the server (one game at a time, highest believable score, fastest believable scoring speed). A skilled cheater could still send a fake score below those limits, so keep the per-game coin cap and prizes sensible.
+
+Player invite links: `https://t.me/<ArcadeBotUsername>?startapp=ref_<player id>`.

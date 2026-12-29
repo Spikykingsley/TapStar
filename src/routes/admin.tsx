@@ -17,6 +17,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SpinAdminPanel } from "@/components/admin/SpinAdminPanel";
 import { CasinoAdminPanel } from "@/components/admin/CasinoAdminPanel";
+import { ArcadeAdminPanel } from "@/components/admin/ArcadeAdminPanel";
 import { Switch } from "@/components/ui/switch";
 import { useTelegram } from "@/hooks/useTelegram";
 import { setIsAdmin, setSettings, useIsAdmin } from "@/hooks/useProfile";
@@ -171,9 +172,10 @@ function AdminPage() {
             <TabsTrigger value="proofs">Proofs</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
-          <TabsList className="mt-2 grid w-full grid-cols-4">
+          <TabsList className="mt-2 grid w-full grid-cols-5">
             <TabsTrigger value="spin">Spin</TabsTrigger>
             <TabsTrigger value="casino">Casino</TabsTrigger>
+            <TabsTrigger value="arcade">Arcade</TabsTrigger>
             <TabsTrigger value="ai">AI</TabsTrigger>
             <TabsTrigger value="team">Team</TabsTrigger>
           </TabsList>
@@ -223,6 +225,9 @@ function AdminPage() {
           </TabsContent>
           <TabsContent value="casino" className="mt-4 space-y-3">
             <CasinoAdminPanel passcode="" onErr={(e) => toast.error(e instanceof Error ? e.message : String(e))} />
+          </TabsContent>
+          <TabsContent value="arcade" className="mt-4 space-y-3">
+            <ArcadeAdminPanel passcode="" onErr={(e) => toast.error(e instanceof Error ? e.message : String(e))} />
           </TabsContent>
           <TabsContent value="ai" className="mt-4 space-y-3">
             {draft && <AiSwitchCard value={draft} initData={tg.initData} onSaved={saved} />}
