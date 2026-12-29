@@ -265,6 +265,14 @@ export const adminSaveSpin = createServerFn({ method: "POST" })
     return { config: spin };
   });
 
+export const adminSpinApproveMany = createServerFn({ method: "POST" })
+  .inputValidator((d: { passcode: string; initData: string; ids: number[] }) => d)
+  .handler(async ({ data }) => {
+    await admin(data.passcode, data.initData);
+    const { adminApproveSpinWithdrawals } = await import("./spin.server");
+    return adminApproveSpinWithdrawals(data.ids);
+  });
+
 export const adminSpinDecide = createServerFn({ method: "POST" })
   .inputValidator(
     (d: { passcode: string; initData: string; id: number; action: "pay" | "paid" | "reject"; txHash?: string; note?: string; post?: boolean | undefined }) => d,
