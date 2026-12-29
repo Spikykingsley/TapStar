@@ -20,6 +20,7 @@ import { Route as GamesRouteImport } from './routes/games'
 import { Route as FriendsRouteImport } from './routes/friends'
 import { Route as CasinoRouteImport } from './routes/casino'
 import { Route as BoostsRouteImport } from './routes/boosts'
+import { Route as ArcadeRouteImport } from './routes/arcade'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
@@ -79,6 +80,11 @@ const BoostsRoute = BoostsRouteImport.update({
   path: '/boosts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ArcadeRoute = ArcadeRouteImport.update({
+  id: '/arcade',
+  path: '/arcade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -99,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
+  '/arcade': typeof ArcadeRoute
   '/boosts': typeof BoostsRoute
   '/casino': typeof CasinoRoute
   '/friends': typeof FriendsRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
+  '/arcade': typeof ArcadeRoute
   '/boosts': typeof BoostsRoute
   '/casino': typeof CasinoRoute
   '/friends': typeof FriendsRoute
@@ -132,6 +140,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
+  '/arcade': typeof ArcadeRoute
   '/boosts': typeof BoostsRoute
   '/casino': typeof CasinoRoute
   '/friends': typeof FriendsRoute
@@ -150,6 +159,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/admin'
+    | '/arcade'
     | '/boosts'
     | '/casino'
     | '/friends'
@@ -166,6 +176,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/admin'
+    | '/arcade'
     | '/boosts'
     | '/casino'
     | '/friends'
@@ -182,6 +193,7 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/admin'
+    | '/arcade'
     | '/boosts'
     | '/casino'
     | '/friends'
@@ -199,6 +211,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRoute
+  ArcadeRoute: typeof ArcadeRoute
   BoostsRoute: typeof BoostsRoute
   CasinoRoute: typeof CasinoRoute
   FriendsRoute: typeof FriendsRoute
@@ -291,6 +304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BoostsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/arcade': {
+      id: '/arcade'
+      path: '/arcade'
+      fullPath: '/arcade'
+      preLoaderRoute: typeof ArcadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin': {
       id: '/admin'
       path: '/admin'
@@ -319,6 +339,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   AdminRoute: AdminRoute,
+  ArcadeRoute: ArcadeRoute,
   BoostsRoute: BoostsRoute,
   CasinoRoute: CasinoRoute,
   FriendsRoute: FriendsRoute,
