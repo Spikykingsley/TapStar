@@ -4,7 +4,9 @@ let ui: any = null;
 export async function tonConnect() {
   if (ui) return ui;
   const { TonConnectUI } = await import("@tonconnect/ui-react");
-  ui = new TonConnectUI({ manifestUrl: `${window.location.origin}/tonconnect-manifest.json` });
+  // Arcade has its own name and icon in the wallet's connect screen.
+  const manifest = window.location.pathname.startsWith("/arcade") ? "arcade-tonconnect-manifest.json" : "tonconnect-manifest.json";
+  ui = new TonConnectUI({ manifestUrl: `${window.location.origin}/${manifest}` });
   return ui;
 }
 

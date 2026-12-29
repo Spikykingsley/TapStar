@@ -207,7 +207,7 @@ export const MAX_RUN_MINUTES = 90;
 
 export const DEFAULT_ARCADE: ArcadeConfig = {
   enabled: true,
-  name: "TapStar Arcade",
+  name: "Pixel Rush Arcade",
   botId: "",
   botUsername: "",
   requireAd: true,
