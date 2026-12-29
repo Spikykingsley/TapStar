@@ -38,16 +38,25 @@ import { showArcadeAd, arcadeAdMessage, notConfirmedText, arcadeNetworks, type A
 import { ArcadeGame } from "@/components/arcade/ArcadeGames";
 
 // Arcade: opened by its own Telegram bot (Mini App URL: https://<your-app>/arcade).
+const ARCADE_OG_IMAGE = "https://tapstars.evangkingsleyanijah.workers.dev/arcade-og.jpg";
+
 export const Route = createFileRoute("/arcade")({
   head: () => ({
     meta: [
-      { title: "TapStar Arcade" },
-      { property: "og:title", content: "TapStar Arcade" },
-      { name: "twitter:title", content: "TapStar Arcade" },
+      { title: "Pixel Rush Arcade" },
+      { property: "og:title", content: "Pixel Rush Arcade" },
+      { name: "twitter:title", content: "Pixel Rush Arcade" },
       { name: "theme-color", content: "#07051a" },
       { name: "description", content: "Play Stack Tower, Fruit Slice, Flappy Ninja, 2048 and Snake, climb the weekly leaderboard and win coins you can withdraw as TON." },
+      { property: "og:description", content: "Play Stack Tower, Fruit Slice, Flappy Ninja, 2048 and Snake, climb the weekly leaderboard and win coins you can withdraw as TON." },
+      { name: "twitter:description", content: "Play Stack Tower, Fruit Slice, Flappy Ninja, 2048 and Snake, climb the weekly leaderboard and win coins you can withdraw as TON." },
+      { property: "og:image", content: ARCADE_OG_IMAGE },
+      { name: "twitter:image", content: ARCADE_OG_IMAGE },
+      { property: "og:site_name", content: "Pixel Rush Arcade" },
     ],
     links: [
+      { rel: "icon", href: "/arcade-icon.png", type: "image/png" },
+      { rel: "apple-touch-icon", href: "/arcade-icon.png" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" },
@@ -1747,7 +1756,7 @@ function ArcadeLoader() {
       setName(localStorage.getItem("lv-arcade-name") || "");
     } catch {}
   }, []);
-  const words = (name || "TapStar Arcade").toUpperCase().split(" ");
+  const words = (name || "Pixel Rush Arcade").toUpperCase().split(" ");
   const last = words.length > 1 ? words.pop()! : "";
   return (
     <div className="fixed inset-0 z-30 flex flex-col items-center justify-center px-8" role="status" aria-live="polite">
