@@ -18,6 +18,7 @@ import {
   adminSpinPlayerInfo,
   adminSpinPlayersList,
   adminSpinSetNamePermission,
+  adminSpinSetMultiWithdrawalPermission,
   adminSpinWithdrawForFn,
 } from "@/lib/spin.functions";
 import type { SpinPlayerSort, TurtlePlayerPick } from "@/lib/spin.server";
@@ -396,6 +397,25 @@ function SpinPlayers({ passcode, onErr, cfg }: { passcode: string; onErr: (e: un
                               await adminSpinSetNamePermission({ data: { passcode, initData: tgInit(), tgId: p.tg_id, enabled } });
                               setDetail((d) => d ? { ...d, player: { ...d.player, allowWithdrawalNameChange: enabled } } : d);
                               toast.success(enabled ? "Player can now choose a payout proof name" : "Custom payout proof name disabled");
+                              void load();
+                            } catch (e) {
+                              onErr(e);
+                            }
+                          }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 p-3">
+                        <div className="min-w-0">
+                          <p className="font-semibold">Allow multiple withdrawal requests</p>
+                          <p className="text-muted-foreground">This selected player can submit another withdrawal while earlier requests are still awaiting approval. Each request still deducts its own coins and is reviewed separately.</p>
+                        </div>
+                        <Switch
+                          checked={detail.player.allowMultipleWithdrawals}
+                          onCheckedChange={async (enabled) => {
+                            try {
+                              await adminSpinSetMultiWithdrawalPermission({ data: { passcode, initData: tgInit(), tgId: p.tg_id, enabled } });
+                              setDetail((d) => d ? { ...d, player: { ...d.player, allowMultipleWithdrawals: enabled } } : d);
+                              toast.success(enabled ? "Multiple withdrawal requests enabled for this player" : "Multiple withdrawal requests disabled for this player");
                               void load();
                             } catch (e) {
                               onErr(e);
