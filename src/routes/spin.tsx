@@ -1233,21 +1233,27 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon }: { initial: TickerIte
             ),
           },
         ];
-  // The list is drawn twice so the loop runs on without a gap.
-  const seconds = Math.max(18, lines.length * 7);
+  // Three staggered lanes keep names from appearing in one continuous single-file line.
+  const lanes = [0, 1, 2].map((lane) => lines.filter((_, i) => i % 3 === lane));
+  const seconds = Math.max(20, lines.length * 6);
   return (
-    <div className="-mx-4 mb-4 overflow-hidden border-y border-amber-300/25 bg-gradient-to-r from-violet-950/80 via-fuchsia-950/60 to-violet-950/80 py-1.5" aria-label="Recent withdrawals">
-      <div className="spin-ticker flex w-max whitespace-nowrap text-xs text-violet-50" style={{ animationDuration: `${seconds}s` }}>
-        {[0, 1].map((copy) => (
-          <div key={copy} className="flex shrink-0 justify-around" style={{ minWidth: "28rem" }} aria-hidden={copy === 1}>
-            {lines.map((l) => (
-              <span key={`${copy}-${l.key}`} className="px-5">
-                {l.text}
-              </span>
-            ))}
+    <div className="-mx-4 mb-4 space-y-1 overflow-hidden border-y border-amber-300/25 bg-gradient-to-r from-violet-950/80 via-fuchsia-950/60 to-violet-950/80 py-2" aria-label="Recent withdrawals">
+      {lanes.map((laneLines, lane) => {
+        const visible = laneLines.length ? laneLines : lines;
+        return (
+          <div key={lane} className="overflow-hidden">
+            <div className="spin-ticker flex w-max whitespace-nowrap text-xs text-violet-50" style={{ animationDuration: `${seconds + lane * 4}s`, animationDelay: `${lane * -2.5}s`, animationDirection: lane === 1 ? "reverse" : "normal" }}>
+              {[0, 1].map((copy) => (
+                <div key={copy} className="flex shrink-0 justify-around" style={{ minWidth: "28rem" }} aria-hidden={copy === 1}>
+                  {visible.map((l) => (
+                    <span key={`${lane}-${copy}-${l.key}`} className="px-5">{l.text}</span>
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
-        ))}
-      </div>
+        );
+      })}
     </div>
   );
 }
