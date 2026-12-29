@@ -928,13 +928,17 @@ export async function spinWithdrawTicker(limit = 20): Promise<SpinTickerItem[]> 
   const rows = (await sb(
     `spin_withdrawals?status=in.(pending,paying,paid)&created_at=gte.2026-12-29T00:00:00Z&select=id,username,first_name,proof_name,coins,ton,status,created_at&order=created_at.desc&limit=${limit}`,
   )) as Array<{ id: number | string; username?: string | null; first_name?: string | null; proof_name?: string | null; coins: number | string; ton: number | string; status: "pending" | "paying" | "paid" }>;
-  return (rows ?? []).map((w) => ({
+  const { spin } = await spinConfig();
+  return (rows ?? []).map((w) => {
+    const fullName = w.proof_name || (w.username ? `@${w.username}` : w.first_name || "Player");
+    return {
     id: Number(w.id),
-    name: w.proof_name ? maskName(w.proof_name) : maskHandle(w.username, w.first_name),
+    name: spin.proofs.maskTickerNames ? maskName(fullName) : fullName,
     coins: Number(w.coins) || 0,
     ton: Number(w.ton) || 0,
     status: w.status,
-  }));
+  };
+  });
 }
 
 /** The channel Spin proofs go to: the Spin one, or the main app's payout channel. */
@@ -1079,6 +1083,24 @@ async function markPaid(w: SpinWithdrawal, from: "pending" | "paying", tx: strin
 }
 
 /** Admin approves: pay now from the server wallet, or mark it paid after sending it yourself. */
+export async function adminApproveSpinWithdrawals(idsRaw: number[]) {
+  return guard(async () => {
+    const ids = [...new Set((Array.isArray(idsRaw) ? idsRaw : []).map((v) => Math.trunc(Number(v))).filter((v) => Number.isSafeInteger(v) && v > 0))];
+    if (!ids.length || ids.length > 200) throw new Error("Select between 1 and 200 pending withdrawals.");
+    const updatedIds: number[] = [];
+    for (const id of ids) {
+      const updated = (await sb(`spin_withdrawals?id=eq.${id}&status=eq.pending`, {
+        method: "PATCH",
+        prefer: "return=representation",
+        body: { status: "paid", tx_hash: null, resolved_at: new Date().toISOString() },
+      })) as SpinWithdrawal[];
+      if (Array.isArray(updated) && updated[0]) updatedIds.push(id);
+    }
+    if (!updatedIds.length) throw new Error("No selected pending withdrawals could be approved. Refresh the list.");
+    return { approved: updatedIds.length, ids: updatedIds };
+  });
+}
+
 export async function adminApproveSpinWithdrawal(id: number, mode: "auto" | "manual", txHash: string, post?: boolean) {
   return guard(async () => {
     const w = await readWithdrawal(id);
