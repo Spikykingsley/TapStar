@@ -158,7 +158,8 @@ function AutomaticInterstitials() {
       : /^\d{1,20}$/.test(String(settings.adsgram_block_id ?? "").trim())
         ? String(settings.adsgram_block_id).trim()
         : "";
-    const interstitialBlock = /^int-\d{1,20}$/i.test(String(settings.adsgram_block_id ?? "").trim())
+    // Keep the existing automatic interstitial placement ID unchanged.
+    const interstitialBlock = "int-68090";
       ? String(settings.adsgram_block_id).trim()
       : "";
 
