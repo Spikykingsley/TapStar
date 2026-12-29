@@ -67,7 +67,7 @@ export const getSpinHome = createServerFn({ method: "POST" })
       topups: [],
       referrals: null,
     };
-    if (!data.initData) return { config: publicCfg, ads, proofs, topupOpen, ...none, day: dayKey() };
+    if (!data.initData) return { config: publicCfg, ads, proofs, topupOpen, ...none, day: dayKey(), serverNow: Date.now() };
     const u = await user(data.initData);
     // The invite code comes from Telegram's signed login data, so it can't be faked.
     const player = await s.loadSpinPlayer(u, spin, startParamOf(data.initData));
@@ -92,6 +92,7 @@ export const getSpinHome = createServerFn({ method: "POST" })
       playBonusLeft: playBonusLeft(spin, player.state, day),
       sponsorLeft: sponsorLeft(spin, player.state, day),
       day,
+      serverNow: Date.now(),
     };
   });
 

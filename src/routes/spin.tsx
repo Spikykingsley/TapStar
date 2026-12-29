@@ -17,8 +17,10 @@ import { TapStarCoin } from "@/components/TapStarCoin";
 import {
   SPIN_GAME_IDS,
   SPIN_GAME_INFO,
+  adCooldownMs,
   adsLeft,
   adsNeeded,
+  fmtCountdown,
   coinsToTon,
   fmtCoins,
   fmtMult,
@@ -103,10 +105,18 @@ function SpinPage() {
   const [stakeText, setStakeText] = useState("");
   /** What the last Top Prize play cost, for the result popup. */
   const [lastStake, setLastStake] = useState<number | null>(null);
+  /** Server clock minus this phone's clock, so the ad countdown matches the server. */
+  const [clockSkew, setClockSkew] = useState(0);
+  /** Ticks every second while the ad cooldown is running, so the countdown moves. */
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   const load = useCallback(async (auth: string) => {
     try {
-      setHome(await getSpinHome({ data: { initData: auth } }));
+      const asked = Date.now();
+      const h = await getSpinHome({ data: { initData: auth } });
+      const got = Date.now();
+      if (typeof h.serverNow === "number") setClockSkew(h.serverNow - Math.round((asked + got) / 2));
+      setHome(h);
       setLoadError("");
     } catch (e) {
       setLoadError(errText(e));
@@ -247,9 +257,27 @@ function SpinPage() {
     [home, cfg, busy, initData, game, topOn, stakeText],
   );
 
+  /** Ad cooldown left (ms): shared by "Watch ads for coins" and "Game bonus", every network. */
+  const adCoolLeft = (at = Date.now()) => (cfg && home?.player ? adCooldownMs(cfg, home.player.state, at + clockSkew) : 0);
+  const adCool = adCoolLeft(nowTick);
+  useEffect(() => {
+    if (adCool <= 0) return;
+    const t = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [adCool > 0]);
+  /** Stops the ad from opening while the cooldown runs. */
+  const coolingDown = () => {
+    const left = adCoolLeft();
+    if (left <= 0) return false;
+    setNowTick(Date.now());
+    toast.error(`Ad cooldown: please wait ${fmtCountdown(left)} before the next ad.`);
+    return true;
+  };
+
   /** "Watch ads" button: one optional ad that pays coins. */
   const watchForCoins = useCallback(async (net?: SpinAdNetwork) => {
     if (!home || !cfg || busy || bonusBusy || extraBusy || !home.player) return;
+    if (coolingDown()) return;
     setBonusBusy(true);
     try {
       const out = await showSpinAd(home.ads, initData, cfg.requireAdClick, net);
@@ -278,11 +306,12 @@ function SpinPage() {
     } finally {
       setBonusBusy(false);
     }
-  }, [home, cfg, busy, bonusBusy, extraBusy, initData]);
+  }, [home, cfg, busy, bonusBusy, extraBusy, initData, clockSkew]);
 
   /** Game bonus: one optional ad for extra plays of the game the player is on. */
   const watchForPlays = useCallback(async (net?: SpinAdNetwork) => {
     if (!home || !cfg || busy || bonusBusy || extraBusy || !home.player) return;
+    if (coolingDown()) return;
     const g = game;
     setExtraBusy(true);
     try {
@@ -322,7 +351,7 @@ function SpinPage() {
     } finally {
       setExtraBusy(false);
     }
-  }, [home, cfg, busy, bonusBusy, extraBusy, initData, game]);
+  }, [home, cfg, busy, bonusBusy, extraBusy, initData, game, clockSkew]);
 
   const openProofs = (t: "public" | "history") => {
     setProofTab(t);
@@ -536,6 +565,7 @@ function SpinPage() {
                 nets={nets}
                 busy={extraBusy}
                 disabled={busy || bonusBusy}
+                cooldownMs={adCool}
                 onWatch={watchForPlays}
               />
             )}
@@ -548,6 +578,7 @@ function SpinPage() {
                 nets={nets}
                 busy={bonusBusy}
                 disabled={busy || extraBusy}
+                cooldownMs={adCool}
                 onWatch={watchForCoins}
               />
             )}
@@ -1258,6 +1289,7 @@ function NetButtons({
   label,
   onWatch,
   tone,
+  cooldownMs = 0,
 }: {
   nets: SpinAdNetwork[];
   busy: boolean;
@@ -1265,7 +1297,21 @@ function NetButtons({
   label: string;
   onWatch: (n: SpinAdNetwork) => void;
   tone: "sky" | "amber";
+  cooldownMs?: number;
 }) {
+  if (cooldownMs > 0 && !busy) {
+    return (
+      <div
+        role="status"
+        className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-3 py-2.5 font-display text-sm text-violet-100/90"
+      >
+        <span aria-hidden>⏳</span>
+        <span>
+          Next ad in <b className="tabular-nums text-amber-300">{fmtCountdown(cooldownMs)}</b>
+        </span>
+      </div>
+    );
+  }
   const cls =
     tone === "sky"
       ? "bg-gradient-to-b from-sky-300 to-blue-600 text-white shadow-[0_4px_0_#1e3a8a]"
@@ -1296,6 +1342,7 @@ function GameBonus({
   nets,
   busy,
   disabled,
+  cooldownMs,
   onWatch,
 }: {
   game: SpinGameId;
@@ -1306,6 +1353,7 @@ function GameBonus({
   nets: SpinAdNetwork[];
   busy: boolean;
   disabled: boolean;
+  cooldownMs: number;
   onWatch: (n: SpinAdNetwork) => void;
 }) {
   const out = left !== null && left <= 0;
@@ -1324,7 +1372,7 @@ function GameBonus({
       {out ? (
         <p className="mt-3 rounded-2xl bg-white/5 py-2.5 text-center text-sm font-bold text-violet-200/80">Done for today. Come back tomorrow!</p>
       ) : (
-        <NetButtons nets={nets} busy={busy} disabled={disabled} label={`Watch ad · +${plays} plays`} onWatch={onWatch} tone="amber" />
+        <NetButtons nets={nets} busy={busy} disabled={disabled} label={`Watch ad · +${plays} plays`} onWatch={onWatch} tone="amber" cooldownMs={cooldownMs} />
       )}
     </section>
   );
@@ -1338,6 +1386,7 @@ function WatchAds({
   nets,
   busy,
   disabled,
+  cooldownMs,
   onWatch,
 }: {
   coinsEach: number;
@@ -1346,6 +1395,7 @@ function WatchAds({
   nets: SpinAdNetwork[];
   busy: boolean;
   disabled: boolean;
+  cooldownMs: number;
   onWatch: (n: SpinAdNetwork) => void;
 }) {
   const out = left !== null && left <= 0;
@@ -1359,7 +1409,7 @@ function WatchAds({
       {out ? (
         <p className="mt-3 rounded-2xl bg-white/5 py-2.5 text-center text-sm font-bold text-violet-200/80">Done for today. Come back tomorrow!</p>
       ) : (
-        <NetButtons nets={nets} busy={busy} disabled={disabled} label={`Watch ad · +${fmtCoins(coinsEach)}`} onWatch={onWatch} tone="sky" />
+        <NetButtons nets={nets} busy={busy} disabled={disabled} label={`Watch ad · +${fmtCoins(coinsEach)}`} onWatch={onWatch} tone="sky" cooldownMs={cooldownMs} />
       )}
     </section>
   );

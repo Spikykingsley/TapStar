@@ -62,7 +62,10 @@ export interface SpinAdReward {
   coins: number;
   /** Ads a player can watch for coins per day (0 = no limit). */
   dailyLimit: number;
-  /** Minimum seconds between Adsgram Watch Ads rewards (0 = off). */
+  /**
+   * Ad cooldown: minimum seconds between optional ads (Watch ads for coins and Game bonus
+   * share one timer, every network). 0 = off. Name kept for saved settings.
+   */
   adsgramCooldownSeconds: number;
 }
 
@@ -738,7 +741,7 @@ export interface SpinState {
   /** The "friend is active" reward was already checked for this player. */
   refActiveDone?: boolean;
   /** Game bonus: extra plays per game earned with ads on `day`, and bonus ads watched that day. */
-  extra: { day: string; plays: Partial<Record<SpinGameId, number>>; ads: number; total: number };
+  extra: { day: string; plays: Partial<Record<SpinGameId, number>>; ads: number; total: number; last: number };
   /** Admin tasks finished (ids), and when each open task was started. */
   tasks: { done: string[]; started: Record<string, number> };
   /** Sponsor (Adsgram Task) tasks paid on `day`. */
@@ -803,6 +806,7 @@ function parseExtra(raw: any): SpinState["extra"] {
     plays,
     ads: Math.max(0, Math.floor(Number(e.ads) || 0)),
     total: Math.max(0, Math.floor(Number(e.total) || 0)),
+    last: Number(e.last) || 0,
   };
 }
 
@@ -828,11 +832,39 @@ export function bonusLeft(cfg: SpinConfig, s: SpinState, day: string): number | 
   return Math.max(0, cfg.adReward.dailyLimit - used);
 }
 
+/**
+ * Milliseconds left on the ad cooldown. One timer covers both optional ad spots
+ * (Watch ads for coins and Game bonus) on every network.
+ */
+export function adCooldownMs(cfg: SpinConfig, s: SpinState, now: number): number {
+  const sec = cfg.adReward.adsgramCooldownSeconds;
+  if (!(sec > 0)) return 0;
+  const last = Math.max(s.bonus.last || 0, s.extra.last || 0);
+  if (!last) return 0;
+  return Math.max(0, sec * 1000 - (now - last));
+}
+
+/** "4:59" or "45s" for a countdown. */
+export function fmtCountdown(ms: number): string {
+  const t = Math.max(0, Math.ceil(ms / 1000));
+  if (t < 60) return `${t}s`;
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const sec = String(t % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}
+
+function cooldownText(ms: number): string {
+  return `Ad cooldown: please wait ${fmtCountdown(ms)} before the next ad.`;
+}
+
 /** Why the player can't watch a reward ad right now, or null when they can. */
 export function bonusBlocked(cfg: SpinConfig, s: SpinState, day: string, now: number, adsOn: boolean): string | null {
   if (!cfg.enabled) return `${cfg.name} is closed right now. Please check back soon.`;
   if (!cfg.adReward.enabled || !adsOn) return "Ads for coins are turned off right now.";
   if (bonusLeft(cfg, s, day) === 0) return `You've watched all ${cfg.adReward.dailyLimit} ads for today. Come back tomorrow!`;
+  const cool = adCooldownMs(cfg, s, now);
+  if (cool > 0) return cooldownText(cool);
   const wait = cfg.minGapSeconds * 1000 - (now - s.bonus.last);
   if (wait > 0) return `Please wait ${Math.ceil(wait / 1000)}s before the next ad.`;
   return null;
@@ -1054,20 +1086,22 @@ export function playBonusLeft(cfg: SpinConfig, s: SpinState, day: string): numbe
 }
 
 /** Why the player can't watch a Game bonus ad for this game, or null when they can. */
-export function playBonusBlocked(cfg: SpinConfig, s: SpinState, game: SpinGameId, day: string, adsOn: boolean): string | null {
+export function playBonusBlocked(cfg: SpinConfig, s: SpinState, game: SpinGameId, day: string, adsOn: boolean, now = Date.now()): string | null {
   if (!cfg.enabled) return `${cfg.name} is closed right now. Please check back soon.`;
   if (!cfg.playBonus.enabled || !adsOn) return "Game bonus ads are turned off right now.";
   if (!cfg.games[game]?.enabled) return `${SPIN_GAME_INFO[game].name} is turned off right now.`;
   if ((cfg.games[game]?.dailyLimit ?? 0) <= 0) return `${SPIN_GAME_INFO[game].name} has no daily limit, so you don't need bonus plays.`;
   if (playBonusLeft(cfg, s, day) === 0) return `You've watched all ${cfg.playBonus.dailyAds} bonus ads for today. Come back tomorrow!`;
+  const cool = adCooldownMs(cfg, s, now);
+  if (cool > 0) return cooldownText(cool);
   return null;
 }
 
-export function afterPlayBonus(cfg: SpinConfig, s: SpinState, game: SpinGameId, day: string, add = cfg.playBonus.playsPerAd): SpinState {
+export function afterPlayBonus(cfg: SpinConfig, s: SpinState, game: SpinGameId, day: string, add = cfg.playBonus.playsPerAd, now = Date.now()): SpinState {
   const same = s.extra.day === day;
   const plays = same ? { ...s.extra.plays } : {};
   plays[game] = (plays[game] ?? 0) + Math.max(0, add);
-  return { ...s, extra: { day, plays, ads: (same ? s.extra.ads : 0) + 1, total: s.extra.total + 1 } };
+  return { ...s, extra: { day, plays, ads: (same ? s.extra.ads : 0) + 1, total: s.extra.total + 1, last: now } };
 }
 
 /* ---------- Tasks ---------- */

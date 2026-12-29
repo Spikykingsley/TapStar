@@ -645,10 +645,6 @@ export async function watchBonusAd(u: TgUser, proof: SpinAdProof): Promise<SpinB
     const blocked = bonusBlocked(spin, playerState, day, now, adsOn);
     if (blocked) throw new Error(blocked);
     if (proof.provider === "none") throw new Error("Watch the ad to get your coins.");
-    if (proof.provider === "adsgram" && spin.adReward.adsgramCooldownSeconds > 0) {
-      const waitMs = spin.adReward.adsgramCooldownSeconds * 1000 - (now - playerState.bonus.last);
-      if (waitMs > 0) throw new Error(`Please wait ${Math.ceil(waitMs / 1000)} seconds before watching another Adsgram ad.`);
-    }
     const pct = await sharePct(app);
     const status = await verifyAd(u, spin, "bonus", proof, pct);
     if (status === "pending") return { pending: true as const };
@@ -718,7 +714,7 @@ export async function watchPlayBonus(u: TgUser, game: SpinGameId, proof: SpinAdP
     const adsOn = spinAdNetworks(app, spin).on;
     const day = dayKey();
     const row = await ensureRow(u, spin);
-    const blocked = playBonusBlocked(spin, parseSpinState(row.state), game, day, adsOn);
+    const blocked = playBonusBlocked(spin, parseSpinState(row.state), game, day, adsOn, Date.now());
     if (blocked) throw new Error(blocked);
     if (proof.provider === "none") throw new Error("Watch the ad to get your extra plays.");
     const pct = await sharePct(app);
