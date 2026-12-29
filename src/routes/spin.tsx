@@ -859,7 +859,8 @@ function Wallet({
     }
   });
   const [sending, setSending] = useState(false);
-  const waiting = home.withdrawals.some((w) => w.status === "pending" || w.status === "paying");
+  const hasWaiting = home.withdrawals.some((w) => w.status === "pending" || w.status === "paying");
+  const waiting = hasWaiting && !home.player?.allowMultipleWithdrawals;
   const n = Math.floor(Number(amount) || 0);
   const progress = Math.min(100, (coins / cfg.minWithdrawCoins) * 100);
   const showPublic = home.proofs.showPublic;
