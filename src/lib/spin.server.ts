@@ -915,24 +915,26 @@ export async function publicSpinPayouts(limit = 500, app?: AppConfig): Promise<S
     .slice(0, limit);
 }
 
-/** One line of the moving withdrawals ticker: a real paid Spin withdrawal. */
+/** One line of the moving withdrawals ticker: a real withdrawal request. */
 export interface SpinTickerItem {
   id: number;
   name: string;
   coins: number;
   ton: number;
+  status: "pending" | "paying" | "paid";
 }
 
-/** The latest paid Spin withdrawals, newest first. Only real paid ones, nothing made up. */
+/** New Spin withdrawals from 29 Dec 2026 onward, including requests awaiting approval. */
 export async function spinWithdrawTicker(limit = 20): Promise<SpinTickerItem[]> {
   const rows = (await sb(
-    `spin_withdrawals?status=eq.paid&select=id,username,first_name,proof_name,coins,ton&order=resolved_at.desc.nullslast&limit=${limit}`,
-  )) as Array<{ id: number | string; username?: string | null; first_name?: string | null; proof_name?: string | null; coins: number | string; ton: number | string }>;
+    `spin_withdrawals?status=in.(pending,paying,paid)&created_at=gte.2026-12-29T00:00:00Z&select=id,username,first_name,coins,ton,status,created_at&order=created_at.desc&limit=${limit}`,
+  )) as Array<{ id: number | string; username?: string | null; first_name?: string | null; coins: number | string; ton: number | string; status: "pending" | "paying" | "paid" }>;
   return (rows ?? []).map((w) => ({
     id: Number(w.id),
-    name: maskName(w.proof_name || w.first_name || w.username || ""),
+    name: maskHandle(w.username, w.first_name),
     coins: Number(w.coins) || 0,
     ton: Number(w.ton) || 0,
+    status: w.status,
   }));
 }
 
