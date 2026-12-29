@@ -1213,14 +1213,22 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon }: { initial: TickerIte
   // Keep a single ticker row and rotate the order periodically so every payout
   // remains visible without creating multiple staggered lanes.
   const [order, setOrder] = useState<TickerItem[]>(initial);
-  useEffect(() => setOrder(items), [items]);
+  useEffect(() => {
+    setOrder(items.length === 4 ? [items[3]!, items[0]!, items[2]!, items[1]!] : items);
+  }, [items]);
   useEffect(() => {
     const t = setInterval(() => {
       setOrder((current) => {
         if (current.length < 2) return current;
         const next = [...current];
-        const first = next.shift()!;
-        next.push(first);
+        // Shuffle the whole sequence and avoid leaving it in the same order.
+        for (let i = next.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [next[i], next[j]] = [next[j]!, next[i]!];
+        }
+        if (next.every((item, index) => String(item.id) === String(current[index]?.id))) {
+          next.push(next.shift()!);
+        }
         return next;
       });
     }, 7_000);
