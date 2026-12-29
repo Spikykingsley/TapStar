@@ -20,6 +20,8 @@ export interface SpinPrize {
   coins: number;
   /** How often it comes up compared to the others. */
   weight: number;
+  /** Optional fixed Top Prize multiplier for this prize (wheel only). */
+  topMultiplier?: number;
 }
 
 export interface SpinGameSettings {
@@ -276,7 +278,7 @@ function prizes(raw: unknown, fallback: SpinPrize[], count?: { min: number; max:
   if (!Array.isArray(raw)) return fallback.map((p) => ({ ...p }));
   let list = raw
     .filter((p) => p && typeof p === "object")
-    .map((p: any) => ({ coins: int(p.coins, 0, 1_000_000_000, 0), weight: int(p.weight, 0, 1_000_000, 0) }));
+    .map((p: any) => ({ coins: int(p.coins, 0, 1_000_000_000, 0), weight: int(p.weight, 0, 1_000_000, 0), ...(Number.isFinite(Number(p.topMultiplier)) && Number(p.topMultiplier) > 0 ? { topMultiplier: Math.min(1000, Number(p.topMultiplier)) } : {}) }));
   if (count) {
     list = list.slice(0, count.max);
     while (list.length < count.min) list.push({ ...fallback[list.length % fallback.length]! });
@@ -907,6 +909,10 @@ export function afterPlay(s: SpinState, game: SpinGameId, day: string, now: numb
  * Rounded to 2 decimals so the screen shows exactly what is paid.
  */
 export function topMultiplier(cfg: SpinConfig, game: SpinGameId, prizeCoins: number): number {
+  if (game === "wheel") {
+    const fixed = cfg.wheel.find((p) => p.coins === prizeCoins && p.topMultiplier && p.topMultiplier > 0)?.topMultiplier;
+    if (fixed) return fixed;
+  }
   const avg = averagePayout(cfg, game);
   if (!(avg > 0) || !(prizeCoins > 0)) return 0;
   return Math.floor((prizeCoins / avg) * (cfg.topPrize.payoutPct / 100) * 100) / 100;
