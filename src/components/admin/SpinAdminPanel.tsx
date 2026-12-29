@@ -75,36 +75,34 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
 
-function PrizeTable({ list, onChange, symbols, fixed }: { list: SpinPrize[]; onChange: (l: SpinPrize[]) => void; symbols?: string[]; fixed?: boolean }) {
+function PrizeTable({ list, onChange, symbols, fixed, multipliers }: { list: SpinPrize[]; onChange: (l: SpinPrize[]) => void; symbols?: string[]; fixed?: boolean; multipliers?: boolean }) {
   const total = list.reduce((t, p) => t + p.weight, 0) || 1;
+  const columns = multipliers ? "grid-cols-[1.5rem_1fr_1fr_1fr_2.5rem]" : "grid-cols-[2rem_1fr_1fr_3rem_2rem]";
   return (
     <div className="space-y-1.5">
-      <div className="grid grid-cols-[2rem_1fr_1fr_3rem_2rem] gap-2 text-[11px] text-muted-foreground">
-        <span>#</span>
-        <span>Coins</span>
-        <span>Weight</span>
-        <span>Chance</span>
+      {multipliers && <p className="text-xs text-muted-foreground">Top Prize multiplier: enter a fixed value for a wheel slice, or leave 0 to calculate it automatically.</p>}
+      <div className={`grid ${columns} gap-2 text-[11px] text-muted-foreground`}>
+        <span>#</span><span>Coins</span><span>Weight</span>
+        {multipliers ? <span>Top ×</span> : <span>Chance</span>}
         <span />
       </div>
       {list.map((p, i) => (
-        <div key={i} className="grid grid-cols-[2rem_1fr_1fr_3rem_2rem] items-center gap-2">
+        <div key={i} className={`grid ${columns} items-center gap-2`}>
           <span className="text-sm">{symbols?.[i] ?? i + 1}</span>
           <Input value={p.coins} inputMode="numeric" onChange={(e) => onChange(list.map((x, j) => (j === i ? { ...x, coins: num(e.target.value) } : x)))} />
           <Input value={p.weight} inputMode="numeric" onChange={(e) => onChange(list.map((x, j) => (j === i ? { ...x, weight: num(e.target.value) } : x)))} />
-          <span className="text-xs text-muted-foreground">{Math.round((p.weight / total) * 1000) / 10}%</span>
-          {!fixed && list.length > 3 ? (
-            <button className="text-xs text-destructive" onClick={() => onChange(list.filter((_, j) => j !== i))}>
-              ✕
-            </button>
+          {multipliers ? (
+            <Input aria-label={`Slice ${i + 1} fixed Top Prize multiplier`} value={p.topMultiplier ?? 0} inputMode="decimal" onChange={(e) => onChange(list.map((x, j) => (j === i ? { ...x, topMultiplier: Math.max(0, Number(e.target.value) || 0) || undefined } : x)))} />
           ) : (
-            <span />
+            <span className="text-xs text-muted-foreground">{Math.round((p.weight / total) * 1000) / 10}%</span>
           )}
+          {!fixed && list.length > 3 ? (
+            <button className="text-xs text-destructive" onClick={() => onChange(list.filter((_, j) => j !== i))}>✕</button>
+          ) : <span />}
         </div>
       ))}
       {!fixed && list.length < (symbols ? symbols.length : 10) && (
-        <Button size="sm" variant="secondary" onClick={() => onChange([...list, { coins: 100, weight: 5 }])}>
-          + Add prize
-        </Button>
+        <Button size="sm" variant="secondary" onClick={() => onChange([...list, { coins: 100, weight: 5 }])}>+ Add prize</Button>
       )}
     </div>
   );
@@ -999,7 +997,7 @@ export function SpinAdminPanel({ passcode, onErr }: { passcode: string; onErr: (
                   />
                 </div>
               </div>
-              {id === "wheel" && <PrizeTable list={cfg.wheel} fixed onChange={(wheel) => patch({ wheel })} />}
+              {id === "wheel" && <PrizeTable list={cfg.wheel} fixed multipliers onChange={(wheel) => patch({ wheel })} />}
               {id === "scratch" && (
                 <>
                   <p className="text-xs text-muted-foreground">0 coins = no match (a losing card).</p>
