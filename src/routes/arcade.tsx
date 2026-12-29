@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { Gamepad2, Trophy, ListChecks, Users, Wallet as WalletIcon } from "lucide-react";
 import {
   checkArcadeTopupOrder,
   createArcadeTopupOrder,
@@ -39,6 +40,15 @@ import { ArcadeGame } from "@/components/arcade/ArcadeGames";
 
 // Arcade: opened by its own Telegram bot (Mini App URL: https://<your-app>/arcade).
 const ARCADE_OG_IMAGE = "https://tapstars.evangkingsleyanijah.workers.dev/arcade-og.jpg";
+const ARCADE_LOGO = "/arcade/logo.webp";
+/** Cover art for each game. */
+const GAME_ART: Record<ArcadeGameId, string> = {
+  stack: "/arcade/games/stack.webp",
+  slice: "/arcade/games/slice.webp",
+  flappy: "/arcade/games/flappy.webp",
+  merge: "/arcade/games/merge.webp",
+  snake: "/arcade/games/snake.webp",
+};
 
 export const Route = createFileRoute("/arcade")({
   head: () => ({
@@ -457,7 +467,7 @@ function ArcadePage() {
         {home && (
           <header className="lv-fade mb-3 flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
-              <ArcadeChip className="h-10 w-10 shrink-0 drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]" />
+              <img src={ARCADE_LOGO} alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-2xl object-cover shadow-[0_6px_18px_rgba(139,92,246,0.45)] ring-1 ring-white/15" />
               <div className="min-w-0">
                 <h1 className="lv-gold-text font-display text-[19px] leading-[1.05] tracking-[0.06em]">
                   {(() => {
@@ -477,7 +487,7 @@ function ArcadePage() {
             {home?.player && (
               <button
                 onClick={() => setTab("wallet")}
-                className="shrink-0 rounded-2xl border border-amber-300/35 bg-gradient-to-b from-violet-900/90 to-black/80 px-3 py-1.5 text-right shadow-[inset_0_1px_0_rgba(231,199,118,0.25),0_6px_20px_rgba(0,0,0,0.5)]"
+                className="shrink-0 rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-1.5 text-right shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_24px_rgba(0,0,0,0.45)] backdrop-blur transition active:scale-[0.97]"
               >
                 <p className="flex items-center justify-end gap-1.5 font-display text-lg leading-tight text-amber-200">
                   <ArcadeChip className="h-5 w-5" />
@@ -508,13 +518,13 @@ function ArcadePage() {
           <div className="mt-6 space-y-4">
             <section className="rounded-3xl border border-amber-300/30 bg-violet-950/60 p-5 text-center">
               <div className="mb-3 inline-flex rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[10px] font-black tracking-[0.2em] text-amber-200">PUBLIC PREVIEW · DEMO MODE</div>
-              <p className="text-6xl">🕹️</p>
-              <p className="mt-2 font-display text-2xl text-amber-300">{cfg.name}</p>
+              <img src={ARCADE_LOGO} alt="" width={88} height={88} className="mx-auto block rounded-3xl shadow-[0_10px_30px_rgba(139,92,246,0.5)] ring-1 ring-white/15" style={{ width: 88, height: 88 }} />
+              <p className="mt-3 font-display text-2xl text-white">{cfg.name}</p>
               <p className="mt-2 text-sm text-violet-100/80">Explore the games and payout information without signing in. Demo visitors cannot play for rewards, create balances, deposit or withdraw.</p>
               {cfg.botUsername && (
                 <a
                   href={`https://t.me/${cfg.botUsername}`}
-                  className="mt-4 block rounded-2xl bg-gradient-to-b from-yellow-300 to-orange-500 py-3 font-display text-lg text-[#3b1600]"
+                  className="mt-4 block rounded-2xl bg-gradient-to-r from-cyan-300 via-violet-400 to-fuchsia-500 py-3 font-display text-lg text-[#12052a] shadow-[0_10px_30px_rgba(168,85,247,0.4)]"
                 >
                   Open @{cfg.botUsername} in Telegram
                 </a>
@@ -524,10 +534,10 @@ function ArcadePage() {
               <h2 className="mb-3 font-display text-lg text-amber-200">Explore the games</h2>
               <div className="grid grid-cols-2 gap-2">
                 {enabledGames.map((id) => (
-                  <div key={id} className="rounded-2xl border border-white/10 bg-white/5 p-3">
-                    <div className="text-2xl">{ARCADE_GAME_INFO[id].emoji}</div>
-                    <div className="mt-1 text-sm font-bold text-violet-50">{ARCADE_GAME_INFO[id].name}</div>
-                    <div className="mt-1 text-[10px] text-violet-200/70">Demo preview · Sign in through Telegram to play</div>
+                  <div key={id} className="overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+                    <img src={GAME_ART[id]} alt="" width={256} height={160} loading="lazy" className="aspect-[16/10] w-full object-cover" />
+                    <div className="px-3 pt-2 text-sm font-bold text-violet-50">{ARCADE_GAME_INFO[id].name}</div>
+                    <div className="px-3 pb-3 pt-0.5 text-[10px] text-violet-200/70">Demo preview · Sign in through Telegram to play</div>
                   </div>
                 ))}
               </div>
@@ -545,19 +555,26 @@ function ArcadePage() {
 
         {home && cfg && home.player && cfg.enabled && tab === "play" && (
           <>
-            <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="-mx-4 mb-4 flex gap-3 overflow-x-auto px-4 pb-1 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {enabledGames.map((g) => (
                 <button
                   key={g}
                   onClick={() => !busy && !run && setGame(g)}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-extrabold transition ${
-                    game === g
-                      ? "border-cyan-300 bg-gradient-to-b from-cyan-300 to-fuchsia-500 text-[#12052a] shadow-[0_0_16px_rgba(34,211,238,0.45)]"
-                      : "border-violet-400/30 bg-violet-900/50 text-violet-100"
-                  }`}
+                  aria-pressed={game === g}
+                  className="w-[74px] shrink-0 text-center transition active:scale-95"
                 >
-                  <span>{ARCADE_GAME_INFO[g].emoji}</span>
-                  {ARCADE_GAME_INFO[g].name}
+                  <span
+                    className={`block overflow-hidden rounded-[20px] ring-2 transition ${
+                      game === g
+                        ? "ring-cyan-300 shadow-[0_0_20px_rgba(34,211,238,0.5)]"
+                        : "opacity-70 ring-white/10 saturate-[0.8]"
+                    }`}
+                  >
+                    <img src={GAME_ART[g]} alt="" width={74} height={74} loading="lazy" className="aspect-square w-full object-cover" />
+                  </span>
+                  <span className={`mt-1.5 block truncate text-[11px] font-bold ${game === g ? "text-white" : "text-violet-200/70"}`}>
+                    {ARCADE_GAME_INFO[g].name}
+                  </span>
                 </button>
               ))}
             </div>
@@ -568,7 +585,8 @@ function ArcadePage() {
               <section className="rounded-[28px] border border-cyan-300/25 bg-gradient-to-b from-violet-900/50 to-[#07051a]/80 p-3 shadow-[0_20px_60px_rgba(0,0,0,0.45)] backdrop-blur">
                 <div className="mb-2 flex items-center justify-between px-1">
                   <p className="font-display text-sm text-cyan-200">
-                    {ARCADE_GAME_INFO[run.game].emoji} {ARCADE_GAME_INFO[run.game].name}
+                    <img src={GAME_ART[run.game]} alt="" className="mr-1.5 inline-block h-6 w-6 rounded-lg align-middle" />
+                    {ARCADE_GAME_INFO[run.game].name}
                   </p>
                   <p className="text-[11px] font-bold text-violet-200/80">
                     {run.stake > 0 ? `Challenge · ${fmtCoins(run.stake)} in · win ${fmtCoins(challengeWin(cfg, run.stake))}` : "Free game"}
@@ -595,16 +613,19 @@ function ArcadePage() {
                     onBuy={() => setTab("wallet")}
                   />
                 )}
-                <div className="flex flex-col items-center py-2 text-center">
-                  <p className="text-6xl drop-shadow-[0_0_18px_rgba(34,211,238,0.45)]">{ARCADE_GAME_INFO[game].emoji}</p>
-                  <p className="mt-2 font-display text-2xl text-white">{ARCADE_GAME_INFO[game].name}</p>
-                  <p className="mt-1 text-sm text-violet-100/80">{ARCADE_GAME_INFO[game].blurb}</p>
+                <div className="flex flex-col items-center pb-2 text-center">
+                  <div className="relative w-full overflow-hidden rounded-[22px] ring-1 ring-white/10">
+                    <img src={GAME_ART[game]} alt="" width={512} height={320} className="aspect-[16/10] w-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0d0826] via-[#0d0826]/25 to-transparent" />
+                    <p className="absolute bottom-3 left-4 right-4 text-left font-display text-2xl text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">{ARCADE_GAME_INFO[game].name}</p>
+                  </div>
+                  <p className="mt-3 text-sm text-violet-100/80">{ARCADE_GAME_INFO[game].blurb}</p>
                   {topOn ? (
-                    <p className="mt-2 text-xs font-bold text-amber-200">
+                    <p className="mt-3 rounded-full bg-amber-300/10 px-3 py-1 text-xs font-bold text-amber-200 ring-1 ring-amber-300/25">
                       🎯 Reach {fmtCoins(cfg.scoring[game].target)} {ARCADE_GAME_INFO[game].unit} to win {fmtCoins(challengeWin(cfg, Math.floor(Number(stakeText) || 0)))} coins
                     </p>
                   ) : (
-                    <p className="mt-2 text-xs font-bold text-cyan-200">
+                    <p className="mt-3 rounded-full bg-cyan-400/10 px-3 py-1 text-xs font-bold text-cyan-200 ring-1 ring-cyan-300/25">
                       🪙 {cfg.scoring[game].coinsPerPoint} coins per {ARCADE_GAME_INFO[game].unit.replace(/s$/, "")} · up to {fmtCoins(cfg.scoring[game].maxCoins)} per game
                     </p>
                   )}
@@ -639,7 +660,7 @@ function ArcadePage() {
                       <button
                         disabled={busy || out}
                         onClick={() => void start()}
-                        className="mt-3 w-full rounded-2xl bg-gradient-to-b from-cyan-300 to-fuchsia-500 py-3.5 font-display text-xl text-[#12052a] shadow-[0_0_24px_rgba(34,211,238,0.35)] disabled:opacity-50"
+                        className="mt-3 w-full rounded-2xl bg-gradient-to-r from-cyan-300 via-violet-400 to-fuchsia-500 py-3.5 font-display text-xl text-[#12052a] shadow-[0_10px_30px_rgba(168,85,247,0.4),inset_0_1px_0_rgba(255,255,255,0.5)] transition active:scale-[0.98] disabled:opacity-50"
                       >
                         {busy ? (adStep ? "Watching ad…" : "Starting…") : out ? "No plays left today" : topOn ? "▶ Start Challenge" : playAds > 0 ? "📺 Watch ad & play" : "▶ Play"}
                       </button>
@@ -733,26 +754,29 @@ function ArcadePage() {
 
       {home?.player && (
         <nav className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md px-4 pb-[max(env(safe-area-inset-bottom),12px)]">
-          <div className={`grid ${["grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-5"][Number(home.config.referral.enabled) + Number(showTasks) + Number(home.config.leaderboard.enabled)]} gap-1.5 rounded-3xl border border-violet-400/30 bg-[#0b0720]/95 p-2 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] backdrop-blur`}>
+          <div className={`grid ${["grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-5"][Number(home.config.referral.enabled) + Number(showTasks) + Number(home.config.leaderboard.enabled)]} gap-1.5 rounded-3xl border border-white/10 bg-[#0b0720]/85 p-1.5 shadow-[0_-10px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl`}>
             {(
               [
-                ["play", "🕹️", "Play"],
-                ["ranks", "🏆", "Ranks"],
-                ["tasks", "✅", "Tasks"],
-                ["friends", "👥", "Friends"],
-                ["wallet", "💎", "Wallet"],
+                ["play", Gamepad2, "Play"],
+                ["ranks", Trophy, "Ranks"],
+                ["tasks", ListChecks, "Tasks"],
+                ["friends", Users, "Friends"],
+                ["wallet", WalletIcon, "Wallet"],
               ] as const
             )
               .filter(([k]) => (k !== "friends" || home.config.referral.enabled) && (k !== "tasks" || showTasks) && (k !== "ranks" || home.config.leaderboard.enabled))
-              .map(([k, icon, label]) => (
+              .map(([k, Icon, label]) => (
               <button
                 key={k}
                 onClick={() => !busy && !run && setTab(k)}
-                className={`flex flex-col items-center rounded-2xl py-2 font-display text-sm leading-tight tracking-wide transition ${
-                  tab === k ? "bg-gradient-to-b from-cyan-300 to-fuchsia-500 text-[#12052a]" : "text-violet-100"
+                aria-current={tab === k ? "page" : undefined}
+                className={`flex flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-semibold leading-tight tracking-wide transition ${
+                  tab === k
+                    ? "bg-gradient-to-b from-cyan-400/25 to-fuchsia-500/25 text-white ring-1 ring-cyan-300/40 shadow-[0_0_18px_rgba(34,211,238,0.25)]"
+                    : "text-violet-200/60"
                 }`}
               >
-                <span className="text-lg leading-none">{icon}</span>
+                <Icon className={`h-5 w-5 ${tab === k ? "text-cyan-200" : ""}`} strokeWidth={2.2} />
                 {label}
               </button>
               ))}
@@ -1428,7 +1452,7 @@ function ProofBanner({ url, onOpen }: { url: string; onOpen?: () => void }) {
   return (
     <section className="rounded-[24px] border border-emerald-300/40 bg-gradient-to-r from-emerald-500/15 via-violet-950/60 to-emerald-500/10 p-4">
       <div className="flex items-center gap-3">
-        <ArcadeChip className="h-11 w-11 shrink-0" />
+        <img src={ARCADE_LOGO} alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-2xl ring-1 ring-white/15" />
         <div className="min-w-0 flex-1">
           <p className="font-display text-base text-emerald-200">🛡️ Official Payout Proofs</p>
           <p className="text-[11px] leading-relaxed text-violet-100/80">
@@ -1746,7 +1770,7 @@ function Friends({ home }: { home: Home }) {
   );
 }
 
-const LOADER_ICONS = ["🧱", "🍉", "🥷", "🔢", "🐍"];
+const LOADER_ICONS = Object.values(GAME_ART);
 
 /** Opening screen: the five games bouncing in, a joystick chip and the arcade's name. */
 function ArcadeLoader() {
@@ -1763,17 +1787,15 @@ function ArcadeLoader() {
       <div className="relative flex h-40 w-40 items-center justify-center">
         <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(34,211,238,0.35),transparent_65%)] blur-xl" />
         <div className="lv-wheel absolute inset-2 rounded-full border-2 border-dashed border-fuchsia-400/60" />
-        <ArcadeChip className="h-24 w-24 drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)]" />
+        <img src={ARCADE_LOGO} alt="" width={96} height={96} className="h-24 w-24 rounded-[28px] shadow-[0_10px_30px_rgba(139,92,246,0.55)] ring-1 ring-white/15" />
       </div>
       <div className="lv-fade mt-8 text-center">
         <p className="lv-gold-text font-display text-3xl leading-none tracking-[0.12em]">{words.join(" ")}</p>
         {last && <p className="mt-2 font-display text-sm tracking-[0.6em] text-cyan-200/80">{last}</p>}
       </div>
       <div className="mt-6 flex gap-3">
-        {LOADER_ICONS.map((e, i) => (
-          <span key={e} className="lv-hop text-3xl" style={{ animationDelay: `${i * 0.12}s` }}>
-            {e}
-          </span>
+        {LOADER_ICONS.map((src, i) => (
+          <img key={src} src={src} alt="" width={40} height={40} className="lv-hop h-10 w-10 rounded-xl object-cover ring-1 ring-white/15" style={{ animationDelay: `${i * 0.12}s` }} />
         ))}
       </div>
       <div className="mt-7 h-1 w-44 overflow-hidden rounded-full bg-white/10">
