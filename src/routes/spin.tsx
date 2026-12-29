@@ -379,7 +379,7 @@ function SpinPage() {
           )}
         </header>
 
-        {home && cfg && (
+        {home && cfg && cfg.proofs.enabled && cfg.proofs.showTicker && (
           <WithdrawTicker initial={home.proofs.ticker ?? []} minCoins={cfg.minWithdrawCoins} coinsPerTon={cfg.coinsPerTon} />
         )}
 
