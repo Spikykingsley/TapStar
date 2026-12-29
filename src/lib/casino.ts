@@ -1,9 +1,10 @@
-// TapStar Casino: a separate space with its own Telegram bot, its own coin balance,
+// Casino: a separate space with its own Telegram bot, its own coin balance,
 // five ad-powered casino games (Roulette, Slots, Hi-Lo, Dice, Card Pick) and TON withdrawals the admin approves.
 // Everything here is pure (no server or browser code) so it can be tested and shared.
 
 export type CasinoGameId = "wheel" | "dice" | "scratch" | "coin" | "box";
-export const CASINO_GAME_IDS: CasinoGameId[] = ["wheel", "dice", "scratch", "coin", "box"];
+/** Display order: Slots comes first. */
+export const CASINO_GAME_IDS: CasinoGameId[] = ["scratch", "wheel", "dice", "coin", "box"];
 
 export const CASINO_GAME_INFO: Record<CasinoGameId, { name: string; emoji: string; blurb: string }> = {
   wheel: { name: "Roulette", emoji: "🔴", blurb: "Spin the roulette and win up to the jackpot" },
@@ -42,6 +43,10 @@ export interface CasinoProofs {
   showPublic: boolean;
   /** Moving withdrawal ticker at the top of the Casino app. */
   showTicker: boolean;
+  /** Show a coin name (e.g. "MUT") after amounts in the moving ticker. Off = amounts only. */
+  tickerUnitOn: boolean;
+  /** Coin name shown in the ticker when tickerUnitOn is on. */
+  tickerUnit: string;
   /** Telegram channel for Casino payout proofs (@name or t.me link). Empty = the main app's payout channel. */
   channel: string;
   /** Post each paid Casino withdrawal to that channel. */
@@ -205,7 +210,7 @@ export const WHEEL_SLICES = 8;
 
 export const DEFAULT_CASINO: CasinoConfig = {
   enabled: true,
-  name: "TapStar Casino",
+  name: "Lucky Verse Casino",
   botId: "",
   botUsername: "",
   requireAd: true,
@@ -264,7 +269,7 @@ export const DEFAULT_CASINO: CasinoConfig = {
   coinsPerTon: 1_000_000,
   minWithdrawCoins: 500_000,
   withdrawEnabled: true,
-  proofs: { enabled: true, showBanner: true, showPublic: true, showTicker: true, channel: "", postToChannel: true },
+  proofs: { enabled: true, showBanner: true, showPublic: true, showTicker: true, tickerUnitOn: false, tickerUnit: "MUT", channel: "", postToChannel: true },
   topPrize: { enabled: true, minStake: 300, maxStake: 100_000, payoutPct: 90, dailyLimit: 0 },
   topup: { enabled: true, coinsPerTon: 1_000_000, minTon: 0.1, wallet: "" },
   referral: { enabled: true, friendBonus: 500, activePlays: 10, activeBonus: 2000, topupPct: 5 },
@@ -327,7 +332,7 @@ export function normalizeCasino(raw: unknown): CasinoConfig {
   }
   return {
     enabled: typeof r.enabled === "boolean" ? r.enabled : d.enabled,
-    name: String(r.name ?? "").trim().slice(0, 40) || d.name,
+    name: String(r.name ?? "").trim().replace(/^tap\s*star\s*casino$/i, "").slice(0, 40) || d.name,
     botId: cleanBotId(r.botId),
     botUsername: cleanBotUsername(r.botUsername),
     requireAd: typeof r.requireAd === "boolean" ? r.requireAd : d.requireAd,
@@ -366,6 +371,8 @@ export function normalizeCasino(raw: unknown): CasinoConfig {
       showBanner: typeof r.proofs?.showBanner === "boolean" ? r.proofs.showBanner : d.proofs.showBanner,
       showPublic: typeof r.proofs?.showPublic === "boolean" ? r.proofs.showPublic : d.proofs.showPublic,
       showTicker: typeof r.proofs?.showTicker === "boolean" ? r.proofs.showTicker : d.proofs.showTicker,
+      tickerUnitOn: r.proofs?.tickerUnitOn === true,
+      tickerUnit: String(r.proofs?.tickerUnit ?? d.proofs.tickerUnit).replace(/[<>]/g, "").trim().slice(0, 16),
       channel: cleanChannel(r.proofs?.channel),
       postToChannel: typeof r.proofs?.postToChannel === "boolean" ? r.proofs.postToChannel : d.proofs.postToChannel,
     },

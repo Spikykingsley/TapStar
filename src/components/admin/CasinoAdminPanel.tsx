@@ -976,6 +976,21 @@ export function CasinoAdminPanel({ passcode, onErr }: { passcode: string; onErr:
           <Row label="Moving withdrawal ticker" hint="Show recent withdrawal requests scrolling across the top of the Casino app. Names are masked; transaction hashes are never shown in this ticker.">
             <Switch checked={cfg.proofs.showTicker} onCheckedChange={(showTicker) => patch({ proofs: { ...cfg.proofs, showTicker } })} />
           </Row>
+          <Row label="Coin name in the ticker" hint="Off: the ticker shows amounts only. On: it adds the name you type below after each amount (for example MUT).">
+            <Switch checked={cfg.proofs.tickerUnitOn} onCheckedChange={(tickerUnitOn) => patch({ proofs: { ...cfg.proofs, tickerUnitOn } })} />
+          </Row>
+          {cfg.proofs.tickerUnitOn && (
+            <div>
+              <p className="text-sm font-semibold">Ticker coin name</p>
+              <p className="text-xs text-muted-foreground">Shown after each amount in the moving ticker. Up to 16 characters.</p>
+              <Input
+                placeholder="MUT"
+                maxLength={16}
+                value={cfg.proofs.tickerUnit}
+                onChange={(e) => patch({ proofs: { ...cfg.proofs, tickerUnit: e.target.value } })}
+              />
+            </div>
+          )}
           <Row label="Post each payout to the channel" hint="Make the Casino bot (or your main bot) an admin of the channel so it can post.">
             <Switch checked={cfg.proofs.postToChannel} onCheckedChange={(postToChannel) => patch({ proofs: { ...cfg.proofs, postToChannel } })} />
           </Row>

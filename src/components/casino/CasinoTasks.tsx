@@ -41,7 +41,7 @@ export function CasinoTasks({
 
   return (
     <div className="space-y-4">
-      <section className="rounded-[28px] border border-emerald-300/30 bg-gradient-to-b from-emerald-500/15 to-[#120830]/80 p-5">
+      <section className="rounded-[28px] border border-emerald-300/30 bg-gradient-to-b from-emerald-500/15 to-[#07130f]/80 p-5">
         <p className="font-display text-2xl text-emerald-200">✅ Tasks</p>
         <p className="text-sm text-violet-100/80">Complete tasks and earn coins. Each task pays once.</p>
         {tasks.length > 0 && (

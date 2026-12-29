@@ -13,7 +13,7 @@ import {
   watchCasinoPlayBonus,
 } from "@/lib/casino.functions";
 import { CasinoTasks } from "@/components/casino/CasinoTasks";
-import { TapStarCoin } from "@/components/TapStarCoin";
+import { CasinoChip } from "@/components/casino/CasinoChip";
 import {
   CASINO_GAME_IDS,
   CASINO_GAME_INFO,
@@ -38,12 +38,20 @@ import { readWebSession } from "@/hooks/useTelegram";
 import { showCasinoAd, casinoAdMessage, notConfirmedText, casinoNetworks, type CasinoAdNetwork } from "@/components/casino/casinoAd";
 import { CardPick, CasinoDice, HiLo, Roulette, Slots } from "@/components/casino/CasinoGames";
 
-// TapStar Casino: opened by its own Telegram bot (Mini App URL: https://<your-app>/casino).
+// Casino: opened by its own Telegram bot (Mini App URL: https://<your-app>/casino).
 export const Route = createFileRoute("/casino")({
   head: () => ({
     meta: [
-      { title: "TapStar Casino" },
-      { name: "description", content: "Play roulette, slots, Hi-Lo and more and win coins you can withdraw as TON." },
+      { title: "Lucky Verse Casino" },
+      { property: "og:title", content: "Lucky Verse Casino" },
+      { name: "twitter:title", content: "Lucky Verse Casino" },
+      { name: "theme-color", content: "#040a08" },
+      { name: "description", content: "Play slots, roulette, Hi-Lo and more and win coins you can withdraw as TON." },
+    ],
+    links: [
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" },
     ],
   }),
   component: CasinoPage,
@@ -78,21 +86,60 @@ const STYLES = `
 @keyframes casino-ticker { from { transform: translateX(0) } to { transform: translateX(-50%) } }
 .casino-ticker { animation: casino-ticker linear infinite; }
 @media (prefers-reduced-motion: reduce) { .casino-ticker { animation: none; } }
+
+/* ---- Lucky Verse look: obsidian, emerald felt and champagne gold ---- */
+.lv-casino {
+  --color-violet-50: #effaf5; --color-violet-100: #d9efe5; --color-violet-200: #b7dccb; --color-violet-300: #8cc4ac;
+  --color-violet-400: #4f9e80; --color-violet-500: #2b8063; --color-violet-600: #1c6650; --color-violet-700: #144e3e;
+  --color-violet-800: #0e3b2f; --color-violet-900: #0a2c23; --color-violet-950: #061c16;
+  --color-purple-900: #0a2c23; --color-purple-950: #061c16; --color-indigo-950: #061c16;
+  --color-fuchsia-400: #e2c27a; --color-fuchsia-500: #c9a24d; --color-fuchsia-600: #9c7a2e; --color-fuchsia-900: #3a2a0c; --color-fuchsia-950: #241a08;
+  --color-pink-300: #f0c9b1; --color-pink-400: #e0a98a; --color-pink-500: #c98b6b; --color-pink-600: #a96d50;
+  --color-amber-50: #fdf9ee; --color-amber-100: #faf0d4; --color-amber-200: #f2dfa8; --color-amber-300: #e7c776;
+  --color-amber-400: #d9ae52; --color-amber-500: #c4953b; --color-amber-600: #a5782a; --color-amber-700: #835e1f;
+  --color-yellow-100: #fcf5de; --color-yellow-200: #f6e7b4; --color-yellow-300: #efd78b; --color-yellow-400: #e3c164;
+  --color-orange-300: #dcb064; --color-orange-400: #c99a42; --color-orange-500: #b5822f; --color-orange-600: #956823;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(31, 138, 99, 0.28), transparent 60%),
+    radial-gradient(80% 50% at 100% 100%, rgba(201, 162, 77, 0.10), transparent 70%),
+    radial-gradient(70% 40% at 0% 70%, rgba(16, 92, 66, 0.18), transparent 70%),
+    #040a08;
+}
+.lv-casino .font-display { font-family: "Cinzel", Georgia, "Times New Roman", serif; font-weight: 700; letter-spacing: .02em; }
+.lv-felt {
+  background-image:
+    radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+    radial-gradient(rgba(0,0,0,.25) 1px, transparent 1px);
+  background-size: 3px 3px, 5px 5px;
+  background-position: 0 0, 1px 2px;
+}
+.lv-goldline { height: 1px; background: linear-gradient(90deg, transparent, rgba(231,199,118,.7), transparent); }
+.lv-gold-text { background: linear-gradient(180deg, #fff6d8 0%, #ecd08a 45%, #b98a2e 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lv-casino section, .lv-casino nav > div { box-shadow: inset 0 1px 0 rgba(231,199,118,.08), 0 18px 50px rgba(0,0,0,.45); }
+
+/* Loading screen */
+@keyframes lv-spin { to { transform: rotate(360deg) } }
+.lv-wheel { animation: lv-spin 3.2s linear infinite; }
+.lv-wheel-rev { animation: lv-spin 6s linear infinite reverse; }
+@keyframes lv-reel { 0% { transform: translateY(0) } 100% { transform: translateY(-50%) } }
+.lv-reel { animation: lv-reel .9s linear infinite; }
+.lv-reel-2 { animation-duration: .75s; }
+.lv-reel-3 { animation-duration: 1.05s; }
+@keyframes lv-bar { 0% { transform: translateX(-100%) } 100% { transform: translateX(250%) } }
+.lv-bar { animation: lv-bar 1.4s ease-in-out infinite; }
+@keyframes lv-fade { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+.lv-fade { animation: lv-fade .6s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .lv-wheel, .lv-wheel-rev, .lv-reel, .lv-bar { animation: none; } }
 `;
 
-const STARS = Array.from({ length: 22 }, (_, i) => ({
-  left: (i * 37) % 100,
-  top: (i * 53) % 100,
-  delay: (i % 7) * 0.4,
-  size: 6 + (i % 4) * 3,
-}));
 
 function CasinoPage() {
   const [initData, setInitData] = useState("");
   const [home, setHome] = useState<Home | null>(null);
   const [loadError, setLoadError] = useState("");
   const [tab, setTab] = useState<"play" | "tasks" | "friends" | "wallet">("play");
-  const [game, setGame] = useState<CasinoGameId>("wheel");
+  const [game, setGame] = useState<CasinoGameId>("scratch");
   const [busy, setBusy] = useState(false);
   const [win, setWin] = useState<CasinoResult | null>(null);
   /** Which ad of the play is showing, when a play needs more than one. */
@@ -126,8 +173,8 @@ function CasinoPage() {
   useEffect(() => {
     const wa = (window as any).Telegram?.WebApp;
     try {
-      wa?.setHeaderColor?.("#140a33");
-      wa?.setBackgroundColor?.("#0c0622");
+      wa?.setHeaderColor?.("#061410");
+      wa?.setBackgroundColor?.("#040a08");
     } catch {}
     const auth = login();
     setInitData(auth);
@@ -135,6 +182,13 @@ function CasinoPage() {
   }, [load]);
 
   const cfg = home?.config;
+  useEffect(() => {
+    if (!cfg?.name) return;
+    document.title = cfg.name;
+    try {
+      localStorage.setItem("lv-casino-name", cfg.name);
+    } catch {}
+  }, [cfg?.name]);
   const enabledGames = useMemo(() => (cfg ? CASINO_GAME_IDS.filter((g) => cfg.games[g].enabled) : []), [cfg]);
   useEffect(() => {
     if (enabledGames.length && !enabledGames.includes(game)) setGame(enabledGames[0]!);
@@ -369,50 +423,54 @@ function CasinoPage() {
   const showTasks = !!cfg && (cfg.tasks.some((t) => t.enabled && t.url) || (cfg.sponsor.enabled && !!cfg.sponsor.blockId && home?.ads.enabled !== false));
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#0c0622] text-white">
+    <div className="lv-casino relative min-h-screen overflow-hidden text-white">
       <style>{STYLES}</style>
-      <div className="pointer-events-none fixed inset-0">
-        <div className="absolute -left-24 -top-24 h-80 w-80 rounded-full bg-fuchsia-600/30 blur-3xl" />
-        <div className="absolute -right-24 top-1/3 h-80 w-80 rounded-full bg-violet-600/30 blur-3xl" />
-        <div className="absolute bottom-0 left-1/4 h-72 w-72 rounded-full bg-amber-500/15 blur-3xl" />
-        {STARS.map((s, i) => (
-          <span
-            key={i}
-            className="casino-star absolute text-amber-200"
-            style={{ left: `${s.left}%`, top: `${s.top}%`, animationDelay: `${s.delay}s`, fontSize: s.size }}
-          >
-            ✦
-          </span>
-        ))}
-      </div>
+      <div className="lv-felt pointer-events-none fixed inset-0 opacity-70" />
+      <div className="pointer-events-none fixed inset-x-0 top-0 h-40 bg-gradient-to-b from-black/50 to-transparent" />
 
       <div className="relative mx-auto flex min-h-screen max-w-md flex-col px-4 pb-28 pt-4">
-        <header className="mb-4 flex items-center justify-between gap-3">
-          <div>
-            <h1 className="bg-gradient-to-b from-yellow-100 via-amber-300 to-orange-500 bg-clip-text font-display text-3xl leading-none tracking-wide text-transparent drop-shadow-[0_2px_10px_rgba(251,191,36,0.45)]">
-              {(cfg?.name ?? "TapStar Casino").toUpperCase()}
-            </h1>
-            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-violet-200/70">{anyAds ? "Watch · Play · Win" : "Play · Win · Withdraw"}</p>
-          </div>
-          {home?.player && (
-            <button
-              onClick={() => setTab("wallet")}
-              className="rounded-2xl border border-amber-300/40 bg-gradient-to-b from-violet-800/80 to-violet-950/80 px-3 py-1.5 text-right shadow-[0_0_18px_rgba(251,191,36,0.25)]"
-            >
-              <p className="flex items-center justify-end gap-1.5 font-display text-lg leading-tight text-amber-300">
-                <TapStarCoin className="h-5 w-5" />
-                {fmtCoins(coins)}
-              </p>
-              <p className="text-[10px] font-bold text-violet-200/80">≈ {ton} TON</p>
-            </button>
-          )}
-        </header>
+        {!home && !loadError && <CasinoLoader />}
+
+        {home && (
+          <header className="lv-fade mb-3 flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <CasinoChip className="h-10 w-10 shrink-0 drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]" />
+              <div className="min-w-0">
+                <h1 className="lv-gold-text font-display text-[19px] leading-[1.05] tracking-[0.06em]">
+                  {(() => {
+                    const w = (cfg?.name ?? "").toUpperCase().split(" ");
+                    const tail = w.length > 1 ? w.pop() : "";
+                    return (
+                      <>
+                        <span className="block whitespace-nowrap">{w.join(" ")}</span>
+                        {tail && <span className="block text-[11px] tracking-[0.5em]">{tail}</span>}
+                      </>
+                    );
+                  })()}
+                </h1>
+                <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.28em] text-violet-200/70">{anyAds ? "Watch · Play · Win" : "Play · Win · Withdraw"}</p>
+              </div>
+            </div>
+            {home?.player && (
+              <button
+                onClick={() => setTab("wallet")}
+                className="shrink-0 rounded-2xl border border-amber-300/35 bg-gradient-to-b from-violet-900/90 to-black/80 px-3 py-1.5 text-right shadow-[inset_0_1px_0_rgba(231,199,118,0.25),0_6px_20px_rgba(0,0,0,0.5)]"
+              >
+                <p className="flex items-center justify-end gap-1.5 font-display text-lg leading-tight text-amber-200">
+                  <CasinoChip className="h-5 w-5" />
+                  {fmtCoins(coins)}
+                </p>
+                <p className="text-[10px] font-semibold tracking-wide text-violet-200/80">≈ {ton} TON</p>
+              </button>
+            )}
+          </header>
+        )}
+        {home && <div className="lv-goldline -mx-4 mb-3" />}
 
         {home && cfg && cfg.proofs.enabled && cfg.proofs.showTicker && (
-          <WithdrawTicker initial={home.proofs.ticker ?? []} minCoins={cfg.minWithdrawCoins} coinsPerTon={cfg.coinsPerTon} />
+          <WithdrawTicker initial={home.proofs.ticker ?? []} minCoins={cfg.minWithdrawCoins} coinsPerTon={cfg.coinsPerTon} unit={cfg.proofs.tickerUnitOn ? cfg.proofs.tickerUnit : ""} />
         )}
 
-        {!home && !loadError && <p className="mt-24 text-center font-display text-xl text-amber-200">Loading…</p>}
         {loadError && (
           <div className="mt-10 rounded-3xl border border-rose-400/40 bg-rose-950/40 p-5 text-center">
             <p className="font-bold">Something went wrong</p>
@@ -471,7 +529,7 @@ function CasinoPage() {
                   onClick={() => !busy && setGame(g)}
                   className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-extrabold transition ${
                     game === g
-                      ? "border-amber-300 bg-gradient-to-b from-amber-300 to-orange-500 text-[#3b1600] shadow-[0_0_16px_rgba(251,191,36,0.5)]"
+                      ? "border-amber-300 bg-gradient-to-b from-amber-300 to-orange-500 text-[#3b1600] shadow-[0_0_16px_rgba(217,174,82,0.5)]"
                       : "border-violet-400/30 bg-violet-900/50 text-violet-100"
                   }`}
                 >
@@ -484,7 +542,7 @@ function CasinoPage() {
             {enabledGames.length === 0 ? (
               <p className="mt-10 text-center text-violet-100/80">No games are open right now. Please check back soon.</p>
             ) : (
-              <section className="rounded-[28px] border border-violet-400/25 bg-gradient-to-b from-violet-900/50 to-[#120830]/80 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.45)] backdrop-blur">
+              <section className="rounded-[28px] border border-violet-400/25 bg-gradient-to-b from-violet-900/50 to-[#07130f]/80 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.45)] backdrop-blur">
                 {cfg.topPrize.enabled && (
                   <ModeSwitch mode={mode} busy={busy} anyAds={anyAds} onChange={setMode} />
                 )}
@@ -634,7 +692,7 @@ function CasinoPage() {
 
       {home?.player && (
         <nav className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md px-4 pb-[max(env(safe-area-inset-bottom),12px)]">
-          <div className={`grid ${["grid-cols-2", "grid-cols-2", "grid-cols-3", "grid-cols-4"][1 + Number(home.config.referral.enabled) + Number(showTasks)]} gap-1.5 rounded-3xl border border-violet-400/30 bg-[#140a33]/95 p-2 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] backdrop-blur`}>
+          <div className={`grid ${["grid-cols-2", "grid-cols-2", "grid-cols-3", "grid-cols-4"][1 + Number(home.config.referral.enabled) + Number(showTasks)]} gap-1.5 rounded-3xl border border-violet-400/30 bg-[#061410]/95 p-2 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] backdrop-blur`}>
             {(
               [
                 ["play", "🎰", "Play"],
@@ -687,7 +745,7 @@ function ModeSwitch({ mode, busy, anyAds, onChange }: { mode: "free" | "top"; bu
           disabled={busy}
           onClick={() => onChange(k)}
           className={`rounded-xl px-2 py-2 text-center transition ${
-            mode === k ? "bg-gradient-to-b from-amber-300 to-orange-500 text-[#3b1600] shadow-[0_0_16px_rgba(251,191,36,0.45)]" : "text-violet-100"
+            mode === k ? "bg-gradient-to-b from-amber-300 to-orange-500 text-[#3b1600] shadow-[0_0_16px_rgba(217,174,82,0.45)]" : "text-violet-100"
           }`}
         >
           <span className="block font-display text-base leading-tight">{label}</span>
@@ -803,8 +861,8 @@ function WinPopup({ result, stake, onClose }: { result: CasinoResult; stake: num
             🪙
           </span>
         ))}
-      <div className="casino-pop w-full max-w-xs rounded-[28px] bg-gradient-to-b from-amber-300 via-pink-500 to-violet-600 p-[3px] shadow-[0_0_60px_rgba(251,191,36,0.5)]" onClick={(e) => e.stopPropagation()}>
-        <div className="rounded-[25px] bg-[#1b0c3f] p-6 text-center">
+      <div className="casino-pop w-full max-w-xs rounded-[28px] bg-gradient-to-b from-amber-300 via-pink-500 to-violet-600 p-[3px] shadow-[0_0_60px_rgba(217,174,82,0.5)]" onClick={(e) => e.stopPropagation()}>
+        <div className="rounded-[25px] bg-[#0a1f18] p-6 text-center">
           <p className="text-6xl">{lostFlip ? "🪙" : big ? "🎉" : "🍀"}</p>
           <p className="mt-2 font-display text-3xl tracking-wide text-amber-300">{title}</p>
           {result.coins > 0 ? (
@@ -900,10 +958,10 @@ function Wallet({
     <div className="space-y-4">
       {home.proofs.showBanner && <ProofBanner url={home.proofs.channelUrl} onOpen={() => document.getElementById("casino-proofs")?.scrollIntoView({ behavior: "smooth" })} />}
       <section className="rounded-[28px] bg-gradient-to-br from-amber-300 via-pink-500 to-violet-600 p-[3px]">
-        <div className="rounded-[25px] bg-[#1b0c3f] p-5 text-center">
+        <div className="rounded-[25px] bg-[#0a1f18] p-5 text-center">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-violet-200/70">Your balance</p>
           <div className="mt-1 flex items-center justify-center gap-2">
-            <TapStarCoin className="h-10 w-10" />
+            <CasinoChip className="h-10 w-10" />
             <p className="font-display text-4xl text-amber-300">{fmtCoins(coins)}</p>
           </div>
           <p className="text-sm font-bold text-violet-100">≈ {coinsToTon(coins, cfg.coinsPerTon)} TON</p>
@@ -1010,7 +1068,7 @@ function Wallet({
               <li key={w.id} className="rounded-2xl bg-white/5 p-3 text-sm">
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 font-bold">
-                    <TapStarCoin className="h-[18px] w-[18px]" />
+                    <CasinoChip className="h-[18px] w-[18px]" />
                     {fmtCoins(Number(w.coins))} coins <span className="text-violet-200/80">(≈ {Number(w.ton)} TON)</span>
                   </span>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS[w.status]?.cls ?? ""}`}>{STATUS[w.status]?.label ?? w.status}</span>
@@ -1198,7 +1256,8 @@ function BuyCoins({ home, initData, onChanged }: { home: Home; initData: string;
 type TickerItem = Home["proofs"]["ticker"][number];
 
 /** Moving line of real paid withdrawals at the top. With none yet, it shows the minimum withdrawal. */
-function WithdrawTicker({ initial, minCoins, coinsPerTon }: { initial: TickerItem[]; minCoins: number; coinsPerTon: number }) {
+function WithdrawTicker({ initial, minCoins, coinsPerTon, unit }: { initial: TickerItem[]; minCoins: number; coinsPerTon: number; unit: string }) {
+  const u = unit ? ` ${unit}` : "";
   const [items, setItems] = useState<TickerItem[]>(initial);
   useEffect(() => setItems(initial), [initial]);
   useEffect(() => {
@@ -1217,7 +1276,7 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon }: { initial: TickerIte
           key: String(w.id),
           text: (
             <>
-              🎉 <b className="text-amber-200">{w.name}</b> {w.status === "paid" ? "withdrew" : "requested a withdrawal of"} <b className="text-amber-300">{fmtCoins(w.coins)} MUT</b>
+              🎉 <b className="text-amber-200">{w.name}</b> {w.status === "paid" ? "withdrew" : "requested a withdrawal of"} <b className="text-amber-300">{fmtCoins(w.coins)}{u}</b>
               {w.ton > 0 && <span className="text-emerald-300"> ({w.ton} TON)</span>}
             </>
           ),
@@ -1227,7 +1286,7 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon }: { initial: TickerIte
             key: "min",
             text: (
               <>
-                💎 Withdraw from <b className="text-amber-300">{fmtCoins(minCoins)} MUT</b>
+                💎 Withdraw from <b className="text-amber-300">{fmtCoins(minCoins)}{u}</b>
                 {minTon > 0 && <span className="text-emerald-300"> ({minTon} TON)</span>}
               </>
             ),
@@ -1236,7 +1295,7 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon }: { initial: TickerIte
   // The list is drawn twice so the loop runs on without a gap.
   const seconds = Math.max(18, lines.length * 7);
   return (
-    <div className="-mx-4 mb-4 overflow-hidden border-y border-amber-300/25 bg-gradient-to-r from-violet-950/80 via-fuchsia-950/60 to-violet-950/80 py-1.5" aria-label="Recent withdrawals">
+    <div className="-mx-4 mb-4 overflow-hidden border-y border-amber-300/25 bg-gradient-to-r from-black/70 via-violet-950/80 to-black/70 py-1.5" aria-label="Recent withdrawals">
       <div className="casino-ticker flex w-max whitespace-nowrap text-xs text-violet-50" style={{ animationDuration: `${seconds}s` }}>
         {[0, 1].map((copy) => (
           <div key={copy} className="flex shrink-0 justify-around" style={{ minWidth: "28rem" }} aria-hidden={copy === 1}>
@@ -1256,7 +1315,7 @@ function ProofBanner({ url, onOpen }: { url: string; onOpen?: () => void }) {
   return (
     <section className="rounded-[24px] border border-emerald-300/40 bg-gradient-to-r from-emerald-500/15 via-violet-950/60 to-emerald-500/10 p-4">
       <div className="flex items-center gap-3">
-        <TapStarCoin className="h-11 w-11 shrink-0" />
+        <CasinoChip className="h-11 w-11 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="font-display text-base text-emerald-200">🛡️ Official Payout Proofs</p>
           <p className="text-[11px] leading-relaxed text-violet-100/80">
@@ -1362,7 +1421,7 @@ function GameBonus({
   return (
     <section
       className={`mt-4 rounded-[24px] border p-4 ${
-        empty ? "border-amber-300/60 bg-gradient-to-r from-amber-500/25 via-violet-950/60 to-orange-500/20 shadow-[0_0_24px_rgba(251,191,36,0.25)]" : "border-amber-300/30 bg-gradient-to-r from-amber-500/10 via-violet-950/60 to-orange-500/10"
+        empty ? "border-amber-300/60 bg-gradient-to-r from-amber-500/25 via-violet-950/60 to-orange-500/20 shadow-[0_0_24px_rgba(217,174,82,0.25)]" : "border-amber-300/30 bg-gradient-to-r from-amber-500/10 via-violet-950/60 to-orange-500/10"
       }`}
     >
       <p className="font-display text-lg text-amber-200">🎁 Game bonus</p>
@@ -1420,7 +1479,7 @@ function WatchAds({
 function PublicPayouts({ list, url, coinsPerTon }: { list: Home["proofs"]["payouts"]; url: string; coinsPerTon: number }) {
   return (
     <div>
-      <p className="mb-3 text-[11px] text-violet-200/70">Historical verified Ninja Turtle payouts and current TapStar Casino payouts. Ninja Turtle amounts remain in Mutagen; every receipt includes its TON transaction link.</p>
+      <p className="mb-3 text-[11px] text-violet-200/70">Historical verified Ninja Turtle payouts and current casino payouts. Ninja Turtle amounts remain in Mutagen; every receipt includes its TON transaction link.</p>
       {list.length === 0 ? (
         <p className="rounded-2xl bg-white/5 p-3 text-center text-sm text-violet-100/70">
           The first payouts will show here.
@@ -1439,7 +1498,7 @@ function PublicPayouts({ list, url, coinsPerTon }: { list: Home["proofs"]["payou
             <li key={p.id} className="rounded-2xl bg-white/5 p-3 text-sm">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 font-bold">
-                  <TapStarCoin className="h-[22px] w-[22px]" />
+                  <CasinoChip className="h-[22px] w-[22px]" />
                   {p.name}
                 </span>
                 <span className="font-display text-emerald-300">+{p.ton} TON</span>
@@ -1502,7 +1561,7 @@ function Friends({ home }: { home: Home }) {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-[28px] border border-amber-300/30 bg-gradient-to-b from-violet-900/60 to-[#120830]/90 p-5 text-center shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+      <section className="rounded-[28px] border border-amber-300/30 bg-gradient-to-b from-violet-900/60 to-[#07130f]/90 p-5 text-center shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
         <p className="text-5xl">👥</p>
         <h2 className="mt-2 font-display text-2xl text-amber-300">Invite friends, earn coins</h2>
         <ul className="mt-3 space-y-1.5 text-left text-sm text-violet-100/90">
@@ -1570,6 +1629,75 @@ function Friends({ home }: { home: Home }) {
           <p className="mt-2 text-center text-xs text-violet-200/70">Showing your newest {ref.friends.length} of {ref.count} friends</p>
         )}
       </section>
+    </div>
+  );
+}
+
+const LOADER_SYMBOLS = ["🍒", "7️⃣", "💎", "🔔", "🍀", "👑", "🍋", "⭐"];
+const WHEEL_POCKETS = 24;
+
+/** Opening screen: a spinning roulette wheel, rolling slot reels and the casino's name. */
+function CasinoLoader() {
+  const [name, setName] = useState("");
+  useEffect(() => {
+    try {
+      setName(localStorage.getItem("lv-casino-name") || "");
+    } catch {}
+  }, []);
+  const words = (name || "Lucky Verse Casino").toUpperCase().split(" ");
+  const last = words.length > 1 ? words.pop()! : "";
+  return (
+    <div className="fixed inset-0 z-30 flex flex-col items-center justify-center px-8" role="status" aria-live="polite">
+      <div className="relative h-52 w-52">
+        <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(231,199,118,0.25),transparent_65%)] blur-xl" />
+        <svg viewBox="0 0 200 200" className="lv-wheel absolute inset-0 drop-shadow-[0_10px_30px_rgba(0,0,0,0.7)]">
+          <circle cx="100" cy="100" r="98" fill="#b08327" />
+          <circle cx="100" cy="100" r="93" fill="#3a2a0c" />
+          {Array.from({ length: WHEEL_POCKETS }, (_, i) => {
+            const a0 = (i * 2 * Math.PI) / WHEEL_POCKETS - Math.PI / 2;
+            const a1 = ((i + 1) * 2 * Math.PI) / WHEEL_POCKETS - Math.PI / 2;
+            const r = 90;
+            const f = (v: number) => v.toFixed(2);
+            const d = `M100 100 L${f(100 + r * Math.cos(a0))} ${f(100 + r * Math.sin(a0))} A${r} ${r} 0 0 1 ${f(100 + r * Math.cos(a1))} ${f(100 + r * Math.sin(a1))}Z`;
+            const fill = i === 0 ? "#0f7a4f" : i % 2 ? "#9f1d24" : "#0d0f0e";
+            return <path key={i} d={d} fill={fill} stroke="#c9a24d" strokeWidth="0.8" />;
+          })}
+          <circle cx="100" cy="100" r="58" fill="#0a2c23" stroke="#e7c776" strokeWidth="2" />
+          {Array.from({ length: 8 }, (_, i) => (
+            <rect key={i} x="98" y="44" width="4" height="22" rx="2" fill="#e7c776" transform={`rotate(${i * 45} 100 100)`} />
+          ))}
+        </svg>
+        <svg viewBox="0 0 200 200" className="lv-wheel-rev absolute inset-0">
+          <circle cx="100" cy="17" r="5" fill="#fffaf0" />
+        </svg>
+        <div className="absolute inset-0 flex items-center justify-center">
+          <CasinoChip className="h-20 w-20 drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)]" />
+        </div>
+      </div>
+
+      <div className="lv-fade mt-8 text-center">
+        <p className="lv-gold-text font-display text-3xl leading-none tracking-[0.12em]">{words.join(" ")}</p>
+        {last && <p className="mt-2 font-display text-sm tracking-[0.6em] text-amber-200/80">{last}</p>}
+      </div>
+
+      <div className="mt-6 flex gap-2 rounded-2xl border border-amber-300/40 bg-black/50 p-2 shadow-[inset_0_2px_10px_rgba(0,0,0,0.8)]">
+        {[1, 2, 3].map((n) => (
+          <div key={n} className="h-12 w-12 overflow-hidden rounded-lg border border-amber-300/20 bg-gradient-to-b from-[#f7f1e1] via-white to-[#e8dcc0]">
+            <div className={`lv-reel lv-reel-${n} flex flex-col`}>
+              {[...LOADER_SYMBOLS, ...LOADER_SYMBOLS].map((sym, i) => (
+                <span key={i} className="flex h-12 w-12 shrink-0 items-center justify-center text-2xl">
+                  {LOADER_SYMBOLS[(i + n * 3) % LOADER_SYMBOLS.length] ?? sym}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-7 h-1 w-44 overflow-hidden rounded-full bg-white/10">
+        <div className="lv-bar h-full w-1/3 rounded-full bg-gradient-to-r from-transparent via-amber-300 to-transparent" />
+      </div>
+      <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.35em] text-violet-200/70">Preparing your table</p>
     </div>
   );
 }

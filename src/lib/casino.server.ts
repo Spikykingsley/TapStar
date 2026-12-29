@@ -107,7 +107,7 @@ export interface CasinoWithdrawal {
 }
 
 const COLS = "tg_id,username,first_name,coins,total_won,total_withdrawn,state,version,allow_withdrawal_name_change,allow_multiple_withdrawals";
-const NOT_READY = "TapStar Casino isn't set up yet. The admin needs to run the TapStar Casino SQL (supabase/migrations/20261229150000_casino.sql) in Supabase.";
+const NOT_READY = "The casino isn't set up yet. The admin needs to run the casino SQL (supabase/migrations/20261229150000_casino.sql) in Supabase.";
 
 /** Turns a database error into a short message a player can read. */
 export function dbMessage(e: unknown): string {

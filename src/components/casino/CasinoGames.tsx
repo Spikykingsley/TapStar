@@ -18,7 +18,7 @@ interface GameProps {
 }
 
 const GOLD_BTN =
-  "relative w-full overflow-hidden rounded-2xl bg-gradient-to-b from-yellow-300 via-amber-400 to-orange-500 px-6 py-4 font-display text-xl tracking-wide text-[#3b1600] shadow-[0_6px_0_#9a3412,0_0_30px_rgba(251,191,36,0.55)] transition active:translate-y-1 active:shadow-[0_2px_0_#9a3412] disabled:opacity-60 disabled:active:translate-y-0";
+  "relative w-full overflow-hidden rounded-2xl bg-gradient-to-b from-yellow-300 via-amber-400 to-orange-500 px-6 py-4 font-display text-xl tracking-wide text-[#3b1600] shadow-[0_6px_0_#9a3412,0_0_30px_rgba(217,174,82,0.55)] transition active:translate-y-1 active:shadow-[0_2px_0_#9a3412] disabled:opacity-60 disabled:active:translate-y-0";
 
 export function PlayButton({
   label,
@@ -150,7 +150,7 @@ const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0,
 function Die({ n, rolling }: { n: number; rolling: boolean }) {
   return (
     <div
-      className={`grid h-24 w-24 grid-cols-3 grid-rows-3 gap-1 rounded-2xl border-2 border-white/70 bg-gradient-to-br from-white to-violet-100 p-3 shadow-[0_8px_0_#6d28d9,0_0_25px_rgba(167,139,250,0.6)] ${rolling ? "casino-dice-roll" : ""}`}
+      className={`grid h-24 w-24 grid-cols-3 grid-rows-3 gap-1 rounded-2xl border-2 border-white/70 bg-gradient-to-br from-white to-violet-100 p-3 shadow-[0_8px_0_#0f4d3a,0_0_25px_rgba(217,174,82,0.45)] ${rolling ? "casino-dice-roll" : ""}`}
     >
       {Array.from({ length: 9 }).map((_, i) => (
         <span key={i} className={`m-auto h-4 w-4 rounded-full ${PIPS[n]?.includes(i) ? (n === 1 ? "bg-rose-600" : "bg-violet-900") : ""}`} />
@@ -258,7 +258,7 @@ export function Slots({ config, play, busy, onDone, left, adsNeeded, stake = nul
   };
   return (
     <div className="space-y-5">
-      <div className="rounded-3xl bg-gradient-to-b from-amber-300 via-yellow-500 to-amber-700 p-[4px] shadow-[0_0_30px_rgba(251,191,36,0.45)]">
+      <div className="rounded-3xl bg-gradient-to-b from-amber-300 via-yellow-500 to-amber-700 p-[4px] shadow-[0_0_30px_rgba(217,174,82,0.45)]">
         <div className="rounded-[22px] bg-[#2a0a0a] p-4">
           <p className="mb-3 text-center font-display text-lg tracking-wide text-amber-300">🎰 3 IN A ROW WINS</p>
           <div className="grid grid-cols-3 gap-2">
@@ -304,7 +304,7 @@ function PlayingCard({ rank, suit, hidden = false, glow = false }: { rank: numbe
     );
   return (
     <div
-      className={`casino-pop relative flex h-36 w-24 flex-col items-center justify-center rounded-xl border-2 bg-white shadow-lg ${glow ? "border-amber-300 shadow-[0_0_25px_rgba(251,191,36,0.7)]" : "border-white"} ${red ? "text-red-600" : "text-slate-900"}`}
+      className={`casino-pop relative flex h-36 w-24 flex-col items-center justify-center rounded-xl border-2 bg-white shadow-lg ${glow ? "border-amber-300 shadow-[0_0_25px_rgba(217,174,82,0.7)]" : "border-white"} ${red ? "text-red-600" : "text-slate-900"}`}
     >
       <span className="absolute left-2 top-1 text-sm font-black">{RANKS[rank]}</span>
       <span className="text-5xl">{SUITS[suit]}</span>
@@ -357,7 +357,7 @@ export function HiLo({ config, play, busy, onDone, left, adsNeeded, stake = null
             disabled={busy || dealing}
             onClick={() => setPick(s)}
             className={`rounded-2xl border-2 py-3 font-display text-lg tracking-wide transition ${
-              pick === s ? "border-amber-300 bg-amber-400/20 text-amber-200 shadow-[0_0_20px_rgba(251,191,36,0.35)]" : "border-white/10 bg-white/5 text-violet-100"
+              pick === s ? "border-amber-300 bg-amber-400/20 text-amber-200 shadow-[0_0_20px_rgba(217,174,82,0.35)]" : "border-white/10 bg-white/5 text-violet-100"
             }`}
           >
             {s === "heads" ? "🔼 Higher" : "🔽 Lower"}
@@ -412,7 +412,7 @@ export function CardPick({ config: _config, play, busy, onDone, left, adsNeeded,
               disabled={busy || shaking !== null || opened}
               className={`relative flex aspect-[2/3] flex-col items-center justify-center rounded-xl border-2 ${
                 opened ? "bg-white" : "bg-[repeating-linear-gradient(45deg,#7f1d1d_0_8px,#991b1b_8px_16px)]"
-              } ${opened && mine ? "border-amber-300 shadow-[0_0_30px_rgba(251,191,36,0.7)]" : "border-white/70"} ${shaking === i ? "casino-shake" : ""} ${opened && !mine ? "opacity-60" : ""}`}
+              } ${opened && mine ? "border-amber-300 shadow-[0_0_30px_rgba(217,174,82,0.7)]" : "border-white/70"} ${shaking === i ? "casino-shake" : ""} ${opened && !mine ? "opacity-60" : ""}`}
             >
               {opened && res ? (
                 <span className="casino-pop flex flex-col items-center">
