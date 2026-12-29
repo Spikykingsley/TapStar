@@ -78,6 +78,7 @@ interface Row {
   state: unknown;
   version: number | string;
   allow_withdrawal_name_change?: boolean;
+  allow_multiple_withdrawals?: boolean;
 }
 
 export interface SpinPlayerView {
@@ -85,6 +86,7 @@ export interface SpinPlayerView {
   totalWon: number;
   totalWithdrawn: number;
   allowWithdrawalNameChange: boolean;
+  allowMultipleWithdrawals: boolean;
   state: SpinState;
 }
 
@@ -104,7 +106,7 @@ export interface SpinWithdrawal {
   resolved_at: string | null;
 }
 
-const COLS = "tg_id,username,first_name,coins,total_won,total_withdrawn,state,version,allow_withdrawal_name_change";
+const COLS = "tg_id,username,first_name,coins,total_won,total_withdrawn,state,version,allow_withdrawal_name_change,allow_multiple_withdrawals";
 const NOT_READY = "Perfect Spin isn't set up yet. The admin needs to run the Perfect Spin SQL (supabase/migrations/20261228140000_perfect_spin.sql) in Supabase.";
 
 /** Turns a database error into a short message a player can read. */
@@ -135,6 +137,7 @@ function view(r: Row): SpinPlayerView {
     totalWon: Number(r.total_won) || 0,
     totalWithdrawn: Number(r.total_withdrawn) || 0,
     allowWithdrawalNameChange: r.allow_withdrawal_name_change === true,
+    allowMultipleWithdrawals: r.allow_multiple_withdrawals === true,
     state: parseSpinState(r.state),
   };
 }
@@ -1134,6 +1137,7 @@ export interface SpinAdminPlayer {
   totalWon: number;
   totalWithdrawn: number;
   allowWithdrawalNameChange: boolean;
+  allowMultipleWithdrawals: boolean;
   joined: string;
   lastSeen: string;
   playsToday: number;
@@ -1164,6 +1168,7 @@ function toAdminPlayer(r: Row & { created_at?: string; updated_at?: string }, da
     name: r.first_name || r.username || `Player ${r.tg_id}`,
     username: r.username || "",
     allowWithdrawalNameChange: r.allow_withdrawal_name_change === true,
+    allowMultipleWithdrawals: r.allow_multiple_withdrawals === true,
     coins: Number(r.coins) || 0,
     totalWon: Number(r.total_won) || 0,
     totalWithdrawn: Number(r.total_withdrawn) || 0,
@@ -1256,6 +1261,20 @@ export async function adminSetSpinNamePermission(tgId: number, enabled: boolean)
     }) as Array<{ tg_id: number; allow_withdrawal_name_change: boolean }>;
     if (!rows?.[0]) throw new Error("Player not found");
     return { tg_id: id, enabled: rows[0].allow_withdrawal_name_change === true };
+  });
+}
+
+/** Admin controls whether a player may have multiple pending Spin withdrawals. */
+export async function adminSetSpinMultiWithdrawalPermission(tgId: number, enabled: boolean) {
+  return guard(async () => {
+    const id = Math.trunc(Number(tgId));
+    if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Invalid player ID");
+    const rows = await sb(`spin_players?tg_id=eq.${id}`, {
+      method: "PATCH", prefer: "return=representation",
+      body: { allow_multiple_withdrawals: enabled === true },
+    }) as Array<{ tg_id: number; allow_multiple_withdrawals: boolean }>;
+    if (!rows?.[0]) throw new Error("Player not found");
+    return { tg_id: id, enabled: rows[0].allow_multiple_withdrawals === true };
   });
 }
 
