@@ -60,3 +60,14 @@ After Cloudflare assigns the production URL, update the URL variables and redepl
 5. Deploy once to receive the Worker URL. Then set `APP_URL`, `PUBLIC_APP_URL`, `VITE_APP_URL`, and `VITE_TONCONNECT_MANIFEST_URL` to that exact HTTPS URL (the manifest URL ends in `/tonconnect-manifest.json`) and redeploy.
 
 The repository includes a GitHub Actions build check. A successful extraction job only confirms the archive was unpacked; the build check must also pass before treating the app as production-ready. The AI admin feature may require separate Lovable AI Gateway credentials on Cloudflare.
+
+## TapStar Casino (`/casino`)
+
+TapStar Casino is a second space like Perfect Spin, opened by its own Telegram bot. It has its own players, coin balance, TON top-ups (Buy coins) and TON withdrawals, managed in **Admin → Casino**. Games: Roulette, Slots, Hi-Lo, Casino Dice and Card Pick.
+
+1. Run `supabase/migrations/20261229150000_casino.sql` once in Supabase → SQL Editor.
+2. Create a bot in BotFather and set its Mini App URL to `https://<your-app>/casino` (Admin → Casino shows the exact link).
+3. In Admin → Casino, enter the bot ID (the number before ":" in its token) and its username, the TON wallet for top-ups, and the coin rates.
+4. Optional server secret `CASINO_BOT_TOKEN`: lets the Casino bot check channel tasks, message players and post payout proofs. `TONCENTER_API_KEY` is shared with Spin.
+
+Player invite links: `https://t.me/<CasinoBotUsername>?startapp=ref_<player id>`.

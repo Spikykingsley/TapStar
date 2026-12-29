@@ -1,0 +1,250 @@
+// Connects the TapStar Casino space to TapStar: database calls, sign-in for both bots,
+// the main app's settings, admin checks and Telegram messages.
+// @ts-expect-error Cloudflare provides this module at runtime.
+import { env as cloudflareEnv } from "cloudflare:workers";
+import { normalizeCasino, cleanBotId, type CasinoConfig } from "./casino";
+
+/* ---------- Database (Supabase REST with the service key) ---------- */
+
+function env(name: string): string {
+  const cf = (cloudflareEnv ?? {}) as unknown as Record<string, unknown>;
+  const v = cf[name] ?? (process.env as Record<string, string | undefined>)[name];
+  return typeof v === "string" ? v.trim() : "";
+}
+
+export function playersReady(): boolean {
+  return !!env("SUPABASE_URL") && !!env("SUPABASE_SERVICE_ROLE_KEY");
+}
+
+export async function sb(path: string, init: { method?: string; body?: unknown; prefer?: string } = {}) {
+  const url = env("SUPABASE_URL").replace(/\/+$/, "");
+  const key = env("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) throw new Error("The database is not connected (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY).");
+  const headers: Record<string, string> = { apikey: key, "Content-Type": "application/json" };
+  if (!key.startsWith("sb_")) headers["Authorization"] = `Bearer ${key}`;
+  if (init.prefer) headers["Prefer"] = init.prefer;
+  const res = await fetch(`${url}/rest/v1/${path.replace(/^\//, "")}`, {
+    method: init.method ?? "GET",
+    headers,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Database error ${res.status}: ${text.slice(0, 400)}`);
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/* ---------- Settings ---------- */
+
+/** What Casino needs from the main TapStar settings. */
+export interface AppConfig {
+  ads: { enabled: boolean; adsgramEnabled: boolean; adsgramBlockId: string; partialPercent: number };
+  payout: { depositWallet: string; mutagenPerTon: number };
+  casino?: CasinoConfig;
+}
+
+let cache: { at: number; casino: unknown } | null = null;
+
+async function readCasinoRow(): Promise<unknown> {
+  if (cache && Date.now() - cache.at < 10_000) return cache.casino;
+  let casino: unknown = null;
+  try {
+    const rows = (await sb("casino_settings?id=eq.true&select=config")) as Array<{ config: unknown }> | null;
+    casino = rows?.[0]?.config ?? null;
+  } catch {
+    casino = null; // table not created yet: defaults
+  }
+  cache = { at: Date.now(), casino };
+  return casino;
+}
+
+export async function readConfig(): Promise<AppConfig> {
+  const { getSettings } = await import("./settings.server");
+  const s = (await getSettings()) as any;
+  const casino = await readCasinoRow();
+  return {
+    ads: {
+      enabled: s.ads_enabled !== false,
+      adsgramEnabled: s.ad_providers?.adsgram !== false,
+      adsgramBlockId: String(s.adsgram_block_id ?? ""),
+      partialPercent: 30,
+    },
+    payout: { depositWallet: "", mutagenPerTon: 0 },
+    casino: normalizeCasino(casino),
+  };
+}
+
+export async function readStoredConfig(): Promise<AppConfig> {
+  cache = null;
+  return readConfig();
+}
+
+export async function writeConfig(next: AppConfig): Promise<void> {
+  await sb("casino_settings?on_conflict=id", {
+    method: "POST",
+    prefer: "resolution=merge-duplicates,return=minimal",
+    body: { id: true, config: normalizeCasino(next.casino), updated_at: new Date().toISOString() },
+  });
+  cache = null;
+}
+
+export function adPartialPercent(ads?: { partialPercent?: number } | null): number {
+  const n = Number(ads?.partialPercent);
+  return Number.isFinite(n) && n >= 0 ? Math.min(100, Math.floor(n)) : 30;
+}
+
+export function getActivePayoutChannel(_p?: unknown): string {
+  return "";
+}
+export function getPayoutProofUrl(_p?: unknown): string {
+  return "";
+}
+export function mutagenToTon(_amount: number, _rate: number): number {
+  return 0;
+}
+
+/* ---------- Sign-in ---------- */
+
+export interface TgUser {
+  id: number;
+  username?: string;
+  first_name?: string;
+}
+
+const TG_PUBKEY = "e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d";
+
+function b64urlToBytes(s: string) {
+  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+
+/**
+ * Checks a login signed by the Casino bot. Telegram signs every Mini App login with its own
+ * key, so only the bot's ID (set in Admin → Casino) is needed, never its token.
+ */
+async function verifyOtherBot(initData: string, botId: string): Promise<TgUser | null> {
+  if (!botId) return null;
+  const params = new URLSearchParams(initData);
+  const sig = params.get("signature");
+  if (!sig) return null;
+  const entries = [...params.entries()].filter(([k]) => k !== "hash" && k !== "signature").sort(([a], [b]) => a.localeCompare(b));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    Uint8Array.from(TG_PUBKEY.match(/../g)!.map((h) => parseInt(h, 16))),
+    { name: "Ed25519" },
+    false,
+    ["verify"],
+  );
+  const check = `${botId}:WebAppData\n` + entries.map(([k, v]) => `${k}=${v}`).join("\n");
+  const ok = await crypto.subtle.verify("Ed25519", key, b64urlToBytes(sig), new TextEncoder().encode(check));
+  if (!ok) return null;
+  const authDate = Number(params.get("auth_date") ?? 0);
+  if (!authDate || Date.now() / 1000 - authDate > 86400) throw new Error("Telegram session expired. Close and reopen the app.");
+  const u = JSON.parse(params.get("user") ?? "{}") as TgUser;
+  return u?.id ? u : null;
+}
+
+/** A player from the Casino bot, the main TapStar bot, or a TapStar browser login. */
+export async function requireUser(initData: string | undefined): Promise<TgUser> {
+  if (!initData) throw new Error("Open this app inside Telegram to play.");
+  let mainError: unknown = null;
+  if (!initData.startsWith("dev:") || process.env.NODE_ENV !== "production") {
+    try {
+      const { verifyInitData } = await import("./telegram.server");
+      const v = verifyInitData(initData);
+      return { id: Number(v.user.id), username: v.user.username, first_name: v.user.first_name };
+    } catch (e) {
+      mainError = e;
+    }
+  }
+  const { casino } = await readConfig();
+  const ids = [...new Set([cleanBotId(casino?.botId), cleanBotId(env("CASINO_BOT_ID"))].filter(Boolean))];
+  for (const id of ids) {
+    const u = await verifyOtherBot(initData, id);
+    if (u) {
+      if (!Number.isSafeInteger(u.id) || u.id <= 0) break;
+      return u;
+    }
+  }
+  if (!ids.length && initData.includes("signature=")) {
+    throw new Error("This bot isn't connected yet. The admin needs to add the bot ID in Admin → Casino.");
+  }
+  console.error("[casino] login failed", mainError);
+  throw new Error("Your Telegram login could not be verified. Close and reopen the app.");
+}
+
+/** Admin pages: the same check as the rest of TapStar's admin. */
+export async function checkAdmin(_passcode: string, initData: string) {
+  const { requireAdmin } = await import("./admin.server");
+  await requireAdmin(initData);
+}
+
+/* ---------- Telegram ---------- */
+
+/** Calls the main TapStar bot. */
+export async function telegramCall(method: string, body: Record<string, unknown>): Promise<Response> {
+  const token = env("TELEGRAM_BOT_TOKEN");
+  if (!token) throw new Error("TELEGRAM_BOT_TOKEN is not set");
+  return fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Sends a message to every TapStar admin from the main bot. */
+export async function notifyAdmins(text: string) {
+  const rows = ((await sb("admins?select=telegram_id")) ?? []) as Array<{ telegram_id: number | string }>;
+  for (const r of rows) {
+    await telegramCall("sendMessage", { chat_id: Number(r.telegram_id), parse_mode: "HTML", text }).catch(() => null);
+  }
+}
+
+/* ---------- Ads ---------- */
+
+export const YMID_RE = /^casino_\d{10,16}_[a-f0-9]{32}$/;
+
+/** A Monetag ad session the server opened for this player. */
+export async function monetagSession(ymid: string): Promise<{ owner: number; purpose: string } | null> {
+  const rows = ((await sb(`casino_ad_sessions?ymid=eq.${encodeURIComponent(ymid)}&select=telegram_id,purpose`)) ?? []) as Array<{
+    telegram_id: number | string;
+    purpose: string;
+  }>;
+  return rows[0] ? { owner: Number(rows[0].telegram_id), purpose: rows[0].purpose } : null;
+}
+
+/**
+ * TapStar has no Monetag postback, so a Monetag ad counts once the app reports it ended,
+ * like TapStar's other ads. Each session still pays only once (casino_ad_uses).
+ */
+export async function monetagStatus(_ymid: string, _owner: number): Promise<"ok" | "watched" | "pending"> {
+  return "ok";
+}
+
+export function sessionOldEnough(ymid: string, seconds: number): boolean {
+  const t = Number(ymid.split("_")[1]);
+  return Number.isFinite(t) && Date.now() - t >= seconds * 1000;
+}
+
+/** No Adsgram server confirmations in TapStar: sponsor tasks pay when the app reports them done. */
+export function adsgramVerified(): boolean {
+  return false;
+}
+export async function useAdsgramTask(_tg: number, _kind: string, _ref: string): Promise<boolean> {
+  return true;
+}
+
+/* ---------- TON ---------- */
+
+/** TapStar has no server wallet: the admin sends payouts and taps Mark paid. */
+export function tonReady(): boolean {
+  return false;
+}
+export async function sendTon(_to: string, _ton: number, _memo: string): Promise<string> {
+  throw new Error("There's no server wallet. Send it yourself, then tap Mark paid.");
+}
+
