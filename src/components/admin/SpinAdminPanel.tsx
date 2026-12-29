@@ -14,6 +14,7 @@ import {
   adminSpinTasks,
   adminSpinAdjust,
   adminSpinDecide,
+  adminSpinApproveMany,
   adminSpinLastWalletFn,
   adminSpinPlayerInfo,
   adminSpinPlayersList,
@@ -506,6 +507,7 @@ export function SpinAdminPanel({ passcode, onErr }: { passcode: string; onErr: (
   const [busy, setBusy] = useState(false);
   const [txFor, setTxFor] = useState<Record<number, string>>({});
   const [postFor, setPostFor] = useState<Record<number, boolean>>({});
+  const [selectedWithdrawals, setSelectedWithdrawals] = useState<number[]>([]);
   const [adjId, setAdjId] = useState("");
   const [adjAmt, setAdjAmt] = useState("");
 
@@ -589,6 +591,23 @@ export function SpinAdminPanel({ passcode, onErr }: { passcode: string; onErr: (
 
   const st = data.overview?.stats;
   const list = data.overview?.list ?? [];
+  const pendingIds = list.filter((w) => w.status === "pending").map((w) => Number(w.id));
+  const selectedPendingIds = pendingIds.filter((id) => selectedWithdrawals.includes(id));
+  const approveSelected = async () => {
+    if (!selectedPendingIds.length) return;
+    if (!window.confirm(`Mark ${selectedPendingIds.length} selected pending withdrawal(s) as PAID? This only changes their status. It will NOT send TON.`)) return;
+    setBusy(true);
+    try {
+      const result = await adminSpinApproveMany({ data: { passcode, initData: tgInit(), ids: selectedPendingIds } });
+      toast.success(`${result.approved} withdrawal(s) marked PAID. No TON was sent.`);
+      setSelectedWithdrawals([]);
+      await load();
+    } catch (e) {
+      onErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -651,6 +670,18 @@ export function SpinAdminPanel({ passcode, onErr }: { passcode: string; onErr: (
             </Button>
           ))}
         </div>
+        {filter === "waiting" && pendingIds.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 p-2">
+            <label className="flex items-center gap-2 text-xs font-semibold">
+              <input type="checkbox" checked={pendingIds.every((id) => selectedWithdrawals.includes(id))} onChange={(e) => setSelectedWithdrawals(e.target.checked ? pendingIds : [])} />
+              Select all pending ({pendingIds.length})
+            </label>
+            <Button size="sm" disabled={busy || selectedPendingIds.length === 0} onClick={() => void approveSelected()}>
+              Approve selected as PAID ({selectedPendingIds.length})
+            </Button>
+            <p className="w-full text-xs text-muted-foreground">This bulk action only marks the selected requests PAID in the database. It does not transfer TON.</p>
+          </div>
+        )}
         {list.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing here.</p>
         ) : (
@@ -678,6 +709,10 @@ export function SpinAdminPanel({ passcode, onErr }: { passcode: string; onErr: (
                 {w.note && <p className="text-xs text-muted-foreground">Note: {w.note}</p>}
                 {w.status === "pending" && (
                   <div className="space-y-2 pt-1">
+                    <label className="flex items-center gap-2 text-xs font-semibold">
+                      <input type="checkbox" checked={selectedWithdrawals.includes(Number(w.id))} onChange={(e) => setSelectedWithdrawals((old) => e.target.checked ? [...old.filter((id) => id !== Number(w.id)), Number(w.id)] : old.filter((id) => id !== Number(w.id)))} />
+                      Select this pending withdrawal
+                    </label>
                     <label className="flex items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2 text-xs">
                       <span>Post to group & channel when paid</span>
                       <Switch
@@ -973,8 +1008,11 @@ export function SpinAdminPanel({ passcode, onErr }: { passcode: string; onErr: (
           <Row label="Public list of recent payouts" hint="Paid withdrawals with a short name, short wallet and Tonviewer link.">
             <Switch checked={cfg.proofs.showPublic} onCheckedChange={(showPublic) => patch({ proofs: { ...cfg.proofs, showPublic } })} />
           </Row>
-          <Row label="Moving withdrawal ticker" hint="Show recent withdrawal requests scrolling across the top of the Spin app. Names are masked; transaction hashes are never shown in this ticker.">
+          <Row label="Moving withdrawal ticker" hint="Show recent withdrawal requests across three staggered moving rows. Transaction hashes are never shown in this ticker.">
             <Switch checked={cfg.proofs.showTicker} onCheckedChange={(showTicker) => patch({ proofs: { ...cfg.proofs, showTicker } })} />
+          </Row>
+          <Row label="Mask ticker names with xxx" hint="OFF shows complete names by default. Turn ON to mask names again. Custom payout names are used when available.">
+            <Switch checked={cfg.proofs.maskTickerNames} onCheckedChange={(maskTickerNames) => patch({ proofs: { ...cfg.proofs, maskTickerNames } })} />
           </Row>
           <Row label="Post each payout to the channel" hint="Make the Spin bot (or your main bot) an admin of the channel so it can post.">
             <Switch checked={cfg.proofs.postToChannel} onCheckedChange={(postToChannel) => patch({ proofs: { ...cfg.proofs, postToChannel } })} />
