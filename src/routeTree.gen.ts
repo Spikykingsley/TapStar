@@ -18,6 +18,7 @@ import { Route as PreviewRouteImport } from './routes/preview'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as GamesRouteImport } from './routes/games'
 import { Route as FriendsRouteImport } from './routes/friends'
+import { Route as CasinoRouteImport } from './routes/casino'
 import { Route as BoostsRouteImport } from './routes/boosts'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
@@ -68,6 +69,11 @@ const FriendsRoute = FriendsRouteImport.update({
   path: '/friends',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CasinoRoute = CasinoRouteImport.update({
+  id: '/casino',
+  path: '/casino',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BoostsRoute = BoostsRouteImport.update({
   id: '/boosts',
   path: '/boosts',
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/boosts': typeof BoostsRoute
+  '/casino': typeof CasinoRoute
   '/friends': typeof FriendsRoute
   '/games': typeof GamesRoute
   '/leaderboard': typeof LeaderboardRoute
@@ -109,6 +116,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/boosts': typeof BoostsRoute
+  '/casino': typeof CasinoRoute
   '/friends': typeof FriendsRoute
   '/games': typeof GamesRoute
   '/leaderboard': typeof LeaderboardRoute
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/admin': typeof AdminRoute
   '/boosts': typeof BoostsRoute
+  '/casino': typeof CasinoRoute
   '/friends': typeof FriendsRoute
   '/games': typeof GamesRoute
   '/leaderboard': typeof LeaderboardRoute
@@ -142,6 +151,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/boosts'
+    | '/casino'
     | '/friends'
     | '/games'
     | '/leaderboard'
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/boosts'
+    | '/casino'
     | '/friends'
     | '/games'
     | '/leaderboard'
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/about'
     | '/admin'
     | '/boosts'
+    | '/casino'
     | '/friends'
     | '/games'
     | '/leaderboard'
@@ -188,6 +200,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AdminRoute: typeof AdminRoute
   BoostsRoute: typeof BoostsRoute
+  CasinoRoute: typeof CasinoRoute
   FriendsRoute: typeof FriendsRoute
   GamesRoute: typeof GamesRoute
   LeaderboardRoute: typeof LeaderboardRoute
@@ -264,6 +277,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FriendsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/casino': {
+      id: '/casino'
+      path: '/casino'
+      fullPath: '/casino'
+      preLoaderRoute: typeof CasinoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/boosts': {
       id: '/boosts'
       path: '/boosts'
@@ -300,6 +320,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AdminRoute: AdminRoute,
   BoostsRoute: BoostsRoute,
+  CasinoRoute: CasinoRoute,
   FriendsRoute: FriendsRoute,
   GamesRoute: GamesRoute,
   LeaderboardRoute: LeaderboardRoute,
