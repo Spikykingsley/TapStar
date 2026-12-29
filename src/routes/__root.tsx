@@ -129,26 +129,102 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Automatic interstitials run only when the master and placement switches are enabled. */
+/** Automatic Adsgram pop-ups alternate Reward -> Interstitial after each configured cooldown. */
 function AutomaticInterstitials() {
   const settings = useSettings();
+  const tg = useTelegram();
   const { showPlacementAd } = useAdsgram();
+  const nextKindRef = useRef<"reward" | "interstitial">("reward");
+
   useEffect(() => {
-    if (!settings.ads_enabled || !settings.auto_interstitial_enabled || settings.ad_placements?.interstitial === false) return;
+    if (
+      !tg.initData ||
+      !settings.ads_enabled ||
+      !settings.auto_interstitial_enabled ||
+      settings.ad_placements?.interstitial === false
+    ) return;
+
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const interval = (settings.reduced_game_ads_enabled
       ? 5
       : Math.max(1, Number(settings.auto_interstitial_minutes) || 5)) * 60_000;
+
+    // The Bonus Coins card's own Adsgram block is the rewarded placement.
+    // Never pass an interstitial block to the reward flow.
+    const configuredRewardBlock = String(settings.home_ad_cards?.bonus?.block_id ?? "").trim();
+    const rewardBlock = /^\d{1,20}$/.test(configuredRewardBlock)
+      ? configuredRewardBlock
+      : /^\d{1,20}$/.test(String(settings.adsgram_block_id ?? "").trim())
+        ? String(settings.adsgram_block_id).trim()
+        : "";
+    const interstitialBlock = /^int-\d{1,20}$/i.test(String(settings.adsgram_block_id ?? "").trim())
+      ? String(settings.adsgram_block_id).trim()
+      : "";
+
     const run = async () => {
       if (cancelled) return;
-      const network = settings.ad_network_primary === "monetag" || settings.ad_network_primary === "adsgalaxy" ? settings.ad_network_primary : "adsgram";
-      await showPlacementAd(network, network === "adsgram" ? "int-68090" : "", false).catch(() => null);
+      const kind = nextKindRef.current;
+      let shown = false;
+
+      if (kind === "reward") {
+        const rewardCardEnabled =
+          settings.home_ad_cards?.bonus?.enabled !== false &&
+          settings.ad_placements?.home !== false &&
+          settings.ad_placements?.watch_earn !== false;
+        if (rewardCardEnabled && rewardBlock) {
+          const result = await showPlacementAd("adsgram", rewardBlock, false).catch(() => null);
+          shown = !!result && result.network === "adsgram";
+          if (shown && !cancelled) {
+            try {
+              const { claimAdReward } = await import("../lib/game.functions");
+              const reward = await claimAdReward({
+                data: {
+                  initData: tg.initData,
+                  ad_type: "coin_reward",
+                  network: "adsgram",
+                  placement: "watch_earn",
+                },
+              });
+              const { setProfile } = await import("../hooks/useProfile");
+              setProfile(reward.profile);
+            } catch (error) {
+              // Ads were confirmed, but server-side cooldown/daily-limit rules
+              // may still reject the reward. Never credit coins locally.
+              console.warn("Automatic Adsgram reward could not be credited:", error);
+            }
+          }
+        }
+      } else if (interstitialBlock) {
+        const result = await showPlacementAd("adsgram", interstitialBlock, false).catch(() => null);
+        shown = !!result && result.network === "adsgram";
+      }
+
+      if (shown) {
+        nextKindRef.current = kind === "reward" ? "interstitial" : "reward";
+      }
       if (!cancelled) timer = setTimeout(run, interval);
     };
+
     timer = setTimeout(run, 1500);
-    return () => { cancelled = true; if (timer) clearTimeout(timer); };
-  }, [settings.ads_enabled, settings.auto_interstitial_enabled, settings.auto_interstitial_minutes, settings.ad_placements?.interstitial, settings.ad_network_primary, settings.reduced_game_ads_enabled, showPlacementAd]);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [
+    tg.initData,
+    settings.ads_enabled,
+    settings.auto_interstitial_enabled,
+    settings.auto_interstitial_minutes,
+    settings.ad_placements?.interstitial,
+    settings.ad_placements?.home,
+    settings.ad_placements?.watch_earn,
+    settings.home_ad_cards?.bonus?.enabled,
+    settings.home_ad_cards?.bonus?.block_id,
+    settings.adsgram_block_id,
+    settings.reduced_game_ads_enabled,
+    showPlacementAd,
+  ]);
   return null;
 }
 
