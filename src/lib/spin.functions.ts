@@ -292,6 +292,14 @@ export const adminSpinSetNamePermission = createServerFn({ method: "POST" })
     return adminSetSpinNamePermission(Number(data.tgId), data.enabled === true);
   });
 
+export const adminSpinSetMultiWithdrawalPermission = createServerFn({ method: "POST" })
+  .inputValidator((d: { passcode: string; initData: string; tgId: number; enabled: boolean }) => d)
+  .handler(async ({ data }) => {
+    await admin(data.passcode, data.initData);
+    const { adminSetSpinMultiWithdrawalPermission } = await import("./spin.server");
+    return adminSetSpinMultiWithdrawalPermission(Number(data.tgId), data.enabled === true);
+  });
+
 export const adminSpinAdjust = createServerFn({ method: "POST" })
   .inputValidator((d: { passcode: string; initData: string; tgId: number; delta: number }) => d)
   .handler(async ({ data }) => {
