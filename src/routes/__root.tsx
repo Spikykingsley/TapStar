@@ -160,8 +160,6 @@ function AutomaticInterstitials() {
         : "";
     // Keep the existing automatic interstitial placement ID unchanged.
     const interstitialBlock = "int-68090";
-      ? String(settings.adsgram_block_id).trim()
-      : "";
 
     const run = async () => {
       if (cancelled) return;
