@@ -40,6 +40,8 @@ export interface SpinProofs {
   showBanner: boolean;
   /** List of recent paid withdrawals everyone can see. */
   showPublic: boolean;
+  /** Moving withdrawal ticker at the top of the Spin app. */
+  showTicker: boolean;
   /** Telegram channel for Spin payout proofs (@name or t.me link). Empty = the main app's payout channel. */
   channel: string;
   /** Post each paid Spin withdrawal to that channel. */
@@ -259,7 +261,7 @@ export const DEFAULT_SPIN: SpinConfig = {
   coinsPerTon: 1_000_000,
   minWithdrawCoins: 500_000,
   withdrawEnabled: true,
-  proofs: { enabled: true, showBanner: true, showPublic: true, channel: "", postToChannel: true },
+  proofs: { enabled: true, showBanner: true, showPublic: true, showTicker: true, channel: "", postToChannel: true },
   topPrize: { enabled: true, minStake: 300, maxStake: 100_000, payoutPct: 90, dailyLimit: 0 },
   topup: { enabled: true, coinsPerTon: 1_000_000, minTon: 0.1, wallet: "" },
   referral: { enabled: true, friendBonus: 500, activePlays: 10, activeBonus: 2000, topupPct: 5 },
@@ -360,6 +362,7 @@ export function normalizeSpin(raw: unknown): SpinConfig {
       enabled: typeof r.proofs?.enabled === "boolean" ? r.proofs.enabled : d.proofs.enabled,
       showBanner: typeof r.proofs?.showBanner === "boolean" ? r.proofs.showBanner : d.proofs.showBanner,
       showPublic: typeof r.proofs?.showPublic === "boolean" ? r.proofs.showPublic : d.proofs.showPublic,
+      showTicker: typeof r.proofs?.showTicker === "boolean" ? r.proofs.showTicker : d.proofs.showTicker,
       channel: cleanChannel(r.proofs?.channel),
       postToChannel: typeof r.proofs?.postToChannel === "boolean" ? r.proofs.postToChannel : d.proofs.postToChannel,
     },
