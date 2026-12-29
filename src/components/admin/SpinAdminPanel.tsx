@@ -953,6 +953,9 @@ export function SpinAdminPanel({ passcode, onErr }: { passcode: string; onErr: (
           <Row label="Public list of recent payouts" hint="Paid withdrawals with a short name, short wallet and Tonviewer link.">
             <Switch checked={cfg.proofs.showPublic} onCheckedChange={(showPublic) => patch({ proofs: { ...cfg.proofs, showPublic } })} />
           </Row>
+          <Row label="Moving withdrawal ticker" hint="Show recent withdrawal requests scrolling across the top of the Spin app. Names are masked; transaction hashes are never shown in this ticker.">
+            <Switch checked={cfg.proofs.showTicker} onCheckedChange={(showTicker) => patch({ proofs: { ...cfg.proofs, showTicker } })} />
+          </Row>
           <Row label="Post each payout to the channel" hint="Make the Spin bot (or your main bot) an admin of the channel so it can post.">
             <Switch checked={cfg.proofs.postToChannel} onCheckedChange={(postToChannel) => patch({ proofs: { ...cfg.proofs, postToChannel } })} />
           </Row>
