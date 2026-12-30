@@ -1272,7 +1272,7 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon, unit }: { initial: Tic
   const minTon = coinsToTon(minCoins, coinsPerTon);
   const lines = items.length > 0 ? items.map((w) => ({
     key: String(w.id),
-    text: <><span className="text-emerald-200">✦</span> <b className="text-emerald-200">{w.name}</b> {w.status === "paid" ? "withdrew" : "requested"} <b className="text-amber-200">{fmtCoins(w.coins)}{u}</b>{w.ton > 0 && <span className="text-white/70"> ({w.ton} TON)</span>}</>,
+    text: <><span className="text-emerald-200">✦</span> <b className="text-emerald-200">{w.name}</b> withdrew <b className="text-amber-200">{w.coins > 0 ? `${fmtCoins(w.coins)}${u}` : `${w.ton} TON`}</b>{w.coins > 0 && w.ton > 0 && <span className="text-white/70"> ({w.ton} TON)</span>}</>,
   })) : [{ key: "min", text: <>💎 Withdraw from <b className="text-amber-200">{fmtCoins(minCoins)}{u}</b>{minTon > 0 && <span className="text-white/70"> ({minTon} TON)</span>}</> }];
 
   useEffect(() => {
