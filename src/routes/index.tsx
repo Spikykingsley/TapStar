@@ -24,6 +24,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { formatNumber } from "@/lib/utils";
 import { TapStarCoin } from "@/components/TapStarCoin";
 import { JoinChannelCard } from "@/components/JoinChannelCard";
+import { MainWithdrawalTicker } from "@/components/MainWithdrawalTicker";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -240,6 +241,7 @@ function Game() {
             <Shield className="h-4 w-4" /> God Mode — Admin Panel
           </Link>
         )}
+        <MainWithdrawalTicker />
         {settings.announcement && (
           <div className="rounded-xl bg-accent/15 px-3 py-2 text-xs text-accent">
             {settings.announcement}
