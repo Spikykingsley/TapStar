@@ -37,6 +37,7 @@ import {
 import { readWebSession } from "@/hooks/useTelegram";
 import { showArcadeAd, arcadeAdMessage, notConfirmedText, arcadeNetworks, type ArcadeAdNetwork } from "@/components/arcade/arcadeAd";
 import { ArcadeGame } from "@/components/arcade/ArcadeGames";
+import { PlayerWithdrawalOffers } from "@/components/ManualWithdrawalOffers";
 
 // Arcade: opened by its own Telegram bot (Mini App URL: https://<your-app>/arcade).
 const ARCADE_OG_IMAGE = "https://tapstars.evangkingsleyanijah.workers.dev/arcade-og.jpg";
