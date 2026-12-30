@@ -916,25 +916,50 @@ export async function publicCasinoPayouts(limit = 500, app?: AppConfig): Promise
 
 /** One line of the moving withdrawals ticker: a real withdrawal request. */
 export interface CasinoTickerItem {
-  id: number;
+  id: number | string;
   name: string;
   coins: number;
   ton: number;
-  status: "pending" | "paying" | "paid";
+  status: "paid";
 }
 
-/** New Casino withdrawals from 29 Dec 2026 onward, including requests awaiting approval. */
-export async function casinoWithdrawTicker(limit = 20): Promise<CasinoTickerItem[]> {
+/** Only completed payments appear in the Casino moving payout reveal. */
+export async function casinoWithdrawTicker(limit = 500): Promise<CasinoTickerItem[]> {
   const rows = (await sb(
-    `casino_withdrawals?status=in.(pending,paying,paid)&created_at=gte.2026-12-29T00:00:00Z&select=id,username,first_name,proof_name,coins,ton,status,created_at&order=created_at.desc&limit=${limit}`,
-  )) as Array<{ id: number | string; username?: string | null; first_name?: string | null; proof_name?: string | null; coins: number | string; ton: number | string; status: "pending" | "paying" | "paid" }>;
-  return (rows ?? []).map((w) => ({
+    `casino_withdrawals?status=eq.paid&created_at=gte.2026-12-29T00:00:00Z&select=id,username,first_name,proof_name,coins,ton,created_at&order=created_at.desc&limit=${limit}`,
+  )) as Array<{ id: number | string; username?: string | null; first_name?: string | null; proof_name?: string | null; coins: number | string; ton: number | string }>;
+  const regular: CasinoTickerItem[] = (rows ?? []).map((w) => ({
     id: Number(w.id),
     name: w.proof_name ? maskName(w.proof_name) : maskHandle(w.username, w.first_name),
     coins: Number(w.coins) || 0,
     ton: Number(w.ton) || 0,
-    status: w.status,
+    status: "paid",
   }));
+
+  // Include admin-generated Casino withdrawal offers only after an admin marks them paid.
+  let adminPaid: CasinoTickerItem[] = [];
+  try {
+    const offers = (await sb(
+      `admin_withdrawal_offers?status=eq.paid&app_scope=in.(casino,all)&select=id,display_username,amount,currency,paid_at&order=paid_at.desc&limit=${limit}`,
+    )) as Array<{ id: string; display_username: string; amount: number | string; currency: string; paid_at?: string | null }>;
+    adminPaid = (offers ?? []).map((o) => ({
+      id: `admin-${o.id}`,
+      name: maskName(o.display_username),
+      coins: 0,
+      ton: o.currency === "TON" ? Number(o.amount) || 0 : 0,
+      status: "paid",
+    }));
+  } catch {
+    adminPaid = [];
+  }
+
+  return [...regular, ...adminPaid]
+    .sort((a, b) => {
+      const ad = String((a as any).paid_at ?? "");
+      const bd = String((b as any).paid_at ?? "");
+      return bd.localeCompare(ad);
+    })
+    .slice(0, limit);
 }
 
 /** The channel Casino proofs go to: the Casino one, or the main app's payout channel. */
