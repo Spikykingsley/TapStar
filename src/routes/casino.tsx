@@ -83,9 +83,9 @@ const STYLES = `
 .casino-star { animation: casino-twinkle 3s infinite; }
 @keyframes casino-rain { 0% { transform: translateY(-20vh) rotate(0) } 100% { transform: translateY(110vh) rotate(540deg) } }
 .casino-coin-rain { animation: casino-rain 1.8s ease-in forwards; }
-@keyframes casino-ticker { from { transform: translateX(0) } to { transform: translateX(-50%) } }
-.casino-ticker { animation: casino-ticker linear infinite; }
-@media (prefers-reduced-motion: reduce) { .casino-ticker { animation: none; } }
+@keyframes casino-proof-flip { 0% { opacity: 0; transform: perspective(500px) rotateX(-75deg) translateY(8px) } 100% { opacity: 1; transform: perspective(500px) rotateX(0) translateY(0) } }
+.casino-proof-flip { transform-origin: top center; animation: casino-proof-flip .65s cubic-bezier(.2,.75,.25,1) both; }
+@media (prefers-reduced-motion: reduce) { .casino-proof-flip { animation: none; } }
 
 /* ---- Lucky Verse look: obsidian, emerald felt and champagne gold ---- */
 .lv-casino {
@@ -1252,66 +1252,47 @@ function BuyCoins({ home, initData, onChanged }: { home: Home; initData: string;
   );
 }
 
-/** "Official payout proofs" banner with the payout channel link, like the main app's. */
+/** One-at-a-time casino payout reveal. */
 type TickerItem = Home["proofs"]["ticker"][number];
 
-/** Moving line of real paid withdrawals at the top. With none yet, it shows the minimum withdrawal. */
 function WithdrawTicker({ initial, minCoins, coinsPerTon, unit }: { initial: TickerItem[]; minCoins: number; coinsPerTon: number; unit: string }) {
   const u = unit ? ` ${unit}` : "";
   const [items, setItems] = useState<TickerItem[]>(initial);
+  const [activeIndex, setActiveIndex] = useState(0);
   useEffect(() => setItems(initial), [initial]);
   useEffect(() => {
     const t = setInterval(() => {
-      getCasinoTicker()
-        .then((list) => Array.isArray(list) && setItems(list))
-        .catch(() => {});
+      getCasinoTicker().then((list) => Array.isArray(list) && setItems(list)).catch(() => {});
     }, 60_000);
     return () => clearInterval(t);
   }, []);
 
   const minTon = coinsToTon(minCoins, coinsPerTon);
-  const lines =
-    items.length > 0
-      ? items.map((w) => ({
-          key: String(w.id),
-          text: (
-            <>
-              🎉 <b className="text-amber-200">{w.name}</b> {w.status === "paid" ? "withdrew" : "requested a withdrawal of"} <b className="text-amber-300">{fmtCoins(w.coins)}{u}</b>
-              {w.ton > 0 && <span className="text-emerald-300"> ({w.ton} TON)</span>}
-            </>
-          ),
-        }))
-      : [
-          {
-            key: "min",
-            text: (
-              <>
-                💎 Withdraw from <b className="text-amber-300">{fmtCoins(minCoins)}{u}</b>
-                {minTon > 0 && <span className="text-emerald-300"> ({minTon} TON)</span>}
-              </>
-            ),
-          },
-        ];
-  // The list is drawn twice so the loop runs on without a gap.
-  const seconds = Math.max(18, lines.length * 7);
+  const lines = items.length > 0 ? items.map((w) => ({
+    key: String(w.id),
+    text: <><span className="text-emerald-200">✦</span> <b className="text-emerald-200">{w.name}</b> {w.status === "paid" ? "withdrew" : "requested"} <b className="text-amber-200">{fmtCoins(w.coins)}{u}</b>{w.ton > 0 && <span className="text-white/70"> ({w.ton} TON)</span>}</>,
+  })) : [{ key: "min", text: <>💎 Withdraw from <b className="text-amber-200">{fmtCoins(minCoins)}{u}</b>{minTon > 0 && <span className="text-white/70"> ({minTon} TON)</span>}</> }];
+
+  useEffect(() => {
+    if (lines.length < 2) return;
+    const t = setInterval(() => setActiveIndex((i) => (i + 1) % lines.length), 5000);
+    return () => clearInterval(t);
+  }, [lines.length]);
+  const active = lines[activeIndex % lines.length];
+
   return (
-    <div className="-mx-4 mb-4 overflow-hidden border-y border-amber-300/25 bg-gradient-to-r from-black/70 via-violet-950/80 to-black/70 py-1.5" aria-label="Recent withdrawals">
-      <div className="casino-ticker flex w-max whitespace-nowrap text-xs text-violet-50" style={{ animationDuration: `${seconds}s` }}>
-        {[0, 1].map((copy) => (
-          <div key={copy} className="flex shrink-0 justify-around" style={{ minWidth: "28rem" }} aria-hidden={copy === 1}>
-            {lines.map((l) => (
-              <span key={`${copy}-${l.key}`} className="px-5">
-                {l.text}
-              </span>
-            ))}
-          </div>
-        ))}
+    <div className="-mx-4 mb-4 px-4 py-2" aria-label="Recent withdrawals" aria-live="polite">
+      <div className="overflow-hidden rounded-xl border border-emerald-300/40 bg-gradient-to-r from-[#061c16] via-[#0e3b2f] to-[#061c16] shadow-[0_0_18px_rgba(52,211,153,.12)] px-3 py-3">
+        <div className="mb-1 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[.2em] text-emerald-200">
+          ♠ {isArcade ? "Arcade payout alert" : "Casino payout reveal"}
+        </div>
+        <div key={active.key} className="min-h-5 text-xs font-semibold text-white casino-proof-flip">
+          {active.text}
+        </div>
       </div>
     </div>
   );
-}
-
-function ProofBanner({ url, onOpen }: { url: string; onOpen?: () => void }) {
+}function ProofBanner({ url, onOpen }: { url: string; onOpen?: () => void }) {
   return (
     <section className="rounded-[24px] border border-emerald-300/40 bg-gradient-to-r from-emerald-500/15 via-violet-950/60 to-emerald-500/10 p-4">
       <div className="flex items-center gap-3">
