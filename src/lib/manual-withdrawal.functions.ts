@@ -71,8 +71,10 @@ export const adminGenerateWithdrawalOffers = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const admin = await requireAdmin(data.initData);
     const batch_id = randomUUID();
+    const usedNames = new Set<string>();
+    const uniqueName = () => { let name = makeUsername(); while (usedNames.has(name)) name = makeUsername(); usedNames.add(name); return name; };
     const rows = data.telegram_ids.flatMap(telegram_id => Array.from({length:data.count},()=>({
-      batch_id, telegram_id, app_scope:data.app_scope, display_username:makeUsername(),
+      batch_id, telegram_id, app_scope:data.app_scope, display_username:uniqueName(),
       amount:makeAmount(data.min_amount,data.max_amount,data.currency), min_amount:data.min_amount, max_amount:data.max_amount, currency:data.currency,
       status:"pending", created_by:admin.id,
     })));
