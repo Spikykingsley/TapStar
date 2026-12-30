@@ -159,8 +159,7 @@ export const adminEditWithdrawalOffer = createServerFn({ method: "POST" })
       patch.amount=makeAmount(Number(current.min_amount??1),Number(current.max_amount??1),current.currency);
     }
     if (!patch || !Object.keys(patch).length) throw new Error("Enter a valid amount.");
-    if (data.change==="paid") {
-      if (!data.payment_ref) throw new Error("Enter the TON transaction hash or Tonviewer link for this payment.");
+    if (data.change==="paid" && data.payment_ref) {
       patch.payment_ref = data.payment_ref;
     }
     const run = (body:Record<string,unknown>) => {
@@ -174,10 +173,11 @@ export const adminEditWithdrawalOffer = createServerFn({ method: "POST" })
     if(error) throw new Error(error.message);
     if(!row) throw new Error(data.change==="paid" ? "Only accepted offers can be marked paid." : "This offer is no longer pending and cannot be regenerated.");
     if (data.change==="paid") {
-      const ref = data.payment_ref!;
-      const link = ref.startsWith("http") ? ref : `https://tonviewer.com/transaction/${ref}`;
+      const paymentLine = data.payment_ref
+        ? `\n<a href="${esc(data.payment_ref.startsWith("http") ? data.payment_ref : `https://tonviewer.com/transaction/${data.payment_ref}`)}">View the payment</a>`
+        : "";
       await notifyOfferPlayer(Number(row.telegram_id), row.app_scope,
-        `✅ <b>Your withdrawal has been paid</b>\n\n${fmt(Number(row.amount), row.currency)} (${esc(row.display_username)}) was sent.\n<a href="${esc(link)}">View the payment</a>`);
+        `✅ <b>Your withdrawal has been paid</b>\n\n${fmt(Number(row.amount), row.currency)} (${esc(row.display_username)}) was sent.${paymentLine}`);
     }
     return {offer:row, refSaved};
   });
@@ -215,7 +215,7 @@ export const respondToWithdrawalOffer = createServerFn({ method: "POST" })
     if(!offer) throw new Error("This offer has already been answered or is not assigned to this account.");
     const who = user.username ? `@${esc(String(user.username))}` : esc(String((user as any).first_name ?? "Player"));
     await notifyOfferAdmins(data.response==="accepted"
-      ? `🟢 <b>Withdrawal offer accepted</b>\n\nPlayer: ${who} (<code>${user.id}</code>)\nSection: ${esc(sectionName[data.app_scope])}\nUsername: <b>${esc(offer.display_username)}</b>\nAmount: <b>${fmt(Number(offer.amount),offer.currency)}</b>${wallet?`\nWallet: <code>${esc(wallet)}</code>`:""}\n\nPay it, then press Mark paid in Admin → Payouts and paste the transaction hash.`
+      ? `🟢 <b>Withdrawal offer accepted</b>\n\nPlayer: ${who} (<code>${user.id}</code>)\nSection: ${esc(sectionName[data.app_scope])}\nUsername: <b>${esc(offer.display_username)}</b>\nAmount: <b>${fmt(Number(offer.amount),offer.currency)}</b>${wallet?`\nWallet: <code>${esc(wallet)}</code>`:""}\n\nAfter sending payment, press Mark paid in Admin → Payouts. Adding a transaction hash or Tonviewer link is optional.`
       : `🔴 <b>Withdrawal offer rejected</b>\n\nPlayer: ${who} (<code>${user.id}</code>)\nUsername: ${esc(offer.display_username)} — ${fmt(Number(offer.amount),offer.currency)}`);
     return {offer};
   });
