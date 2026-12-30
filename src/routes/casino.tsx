@@ -37,6 +37,7 @@ import {
 import { readWebSession } from "@/hooks/useTelegram";
 import { showCasinoAd, casinoAdMessage, notConfirmedText, casinoNetworks, type CasinoAdNetwork } from "@/components/casino/casinoAd";
 import { CardPick, CasinoDice, HiLo, Roulette, Slots } from "@/components/casino/CasinoGames";
+import { PlayerWithdrawalOffers } from "@/components/ManualWithdrawalOffers";
 
 // Casino: opened by its own Telegram bot (Mini App URL: https://<your-app>/casino).
 export const Route = createFileRoute("/casino")({
