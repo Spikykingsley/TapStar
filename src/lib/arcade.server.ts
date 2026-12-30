@@ -1621,3 +1621,13 @@ export async function adminRequestArcadeWithdrawalFor(tgId: number, coinsRaw: nu
     return { id: wid, ton, coins, left: Number(after?.coins) || 0, name: row.first_name || row.username || `Player ${id}` };
   });
 }
+
+/* ---------- App tasks ---------- */
+
+/** Pays the coins of a finished App task (see tasklink.server.ts) into this player's Arcade balance. */
+export async function creditAppTaskCoins(u: TgUser, coins: number): Promise<void> {
+  const { arcade: cfg } = await arcadeConfig();
+  const row = await ensureRow(u, cfg);
+  const after = await creditCoins(u, row, (s) => ({ coins, state: s }));
+  if (!after) throw new Error("Couldn't add the coins. Please try again.");
+}

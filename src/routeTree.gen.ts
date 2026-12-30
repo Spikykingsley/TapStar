@@ -24,6 +24,7 @@ import { Route as ArcadeRouteImport } from './routes/arcade'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiPublicTasklinkRouteImport } from './routes/api/public/tasklink'
 
 const WalletRoute = WalletRouteImport.update({
   id: '/wallet',
@@ -100,6 +101,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTasklinkRoute = ApiPublicTasklinkRouteImport.update({
+  id: '/api/public/tasklink',
+  path: '/api/public/tasklink',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -117,6 +123,7 @@ export interface FileRoutesByFullPath {
   '/tasks': typeof TasksRoute
   '/terms': typeof TermsRoute
   '/wallet': typeof WalletRoute
+  '/api/public/tasklink': typeof ApiPublicTasklinkRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -134,6 +141,7 @@ export interface FileRoutesByTo {
   '/tasks': typeof TasksRoute
   '/terms': typeof TermsRoute
   '/wallet': typeof WalletRoute
+  '/api/public/tasklink': typeof ApiPublicTasklinkRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -152,6 +160,7 @@ export interface FileRoutesById {
   '/tasks': typeof TasksRoute
   '/terms': typeof TermsRoute
   '/wallet': typeof WalletRoute
+  '/api/public/tasklink': typeof ApiPublicTasklinkRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -171,6 +180,7 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/terms'
     | '/wallet'
+    | '/api/public/tasklink'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -188,6 +198,7 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/terms'
     | '/wallet'
+    | '/api/public/tasklink'
   id:
     | '__root__'
     | '/'
@@ -205,6 +216,7 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/terms'
     | '/wallet'
+    | '/api/public/tasklink'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -223,6 +235,7 @@ export interface RootRouteChildren {
   TasksRoute: typeof TasksRoute
   TermsRoute: typeof TermsRoute
   WalletRoute: typeof WalletRoute
+  ApiPublicTasklinkRoute: typeof ApiPublicTasklinkRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -332,6 +345,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/tasklink': {
+      id: '/api/public/tasklink'
+      path: '/api/public/tasklink'
+      fullPath: '/api/public/tasklink'
+      preLoaderRoute: typeof ApiPublicTasklinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -351,6 +371,7 @@ const rootRouteChildren: RootRouteChildren = {
   TasksRoute: TasksRoute,
   TermsRoute: TermsRoute,
   WalletRoute: WalletRoute,
+  ApiPublicTasklinkRoute: ApiPublicTasklinkRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
