@@ -928,7 +928,7 @@ export interface CasinoTickerItem {
 export async function casinoWithdrawTicker(limit = 500): Promise<CasinoTickerItem[]> {
   const rows = (await sb(
     `casino_withdrawals?status=eq.paid&created_at=gte.2026-12-29T00:00:00Z&select=id,username,first_name,proof_name,coins,ton,created_at&order=created_at.desc&limit=${limit}`,
-  )) as Array<{ id: number | string; username?: string | null; first_name?: string | null; proof_name?: string | null; coins: number | string; ton: number | string }>;
+  )) as Array<{ id: number | string; username?: string | null; first_name?: string | null; proof_name?: string | null; coins: number | string; ton: number | string; created_at?: string | null }>;
   const regular: CasinoTickerItem[] = (rows ?? []).map((w) => ({
     id: Number(w.id),
     name: w.proof_name ? maskName(w.proof_name) : maskHandle(w.username, w.first_name),
