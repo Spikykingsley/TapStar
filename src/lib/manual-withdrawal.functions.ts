@@ -202,6 +202,51 @@ export const adminEditWithdrawalOffer = createServerFn({ method: "POST" })
     return {offer:row, refSaved};
   });
 
+export const adminMarkAllAcceptedWithdrawalOffers = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => authSchema.parse(d))
+  .handler(async ({ data }) => {
+    await requireAdmin(data.initData);
+    const now = new Date().toISOString();
+    const { data: rows, error } = await db.from("admin_withdrawal_offers")
+      .update({ status: "paid", paid_at: now }).eq("status", "accepted")
+      .gte("created_at", new Date(Date.now()-5*60*60*1000).toISOString())
+      .select("id,telegram_id,app_scope,display_username,amount,currency");
+    if (error) throw new Error(error.message);
+    for (const row of (rows ?? []) as any[]) {
+      await notifyOfferPlayer(Number(row.telegram_id), row.app_scope,
+        `✅ <b>Your withdrawal has been paid</b>\n\n${fmt(Number(row.amount), row.currency)} (${esc(row.display_username)}) was marked paid by the admin.`);
+    }
+    return { count: rows?.length ?? 0 };
+  });
+
+export const respondToAllWithdrawalOffers = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({initData:z.string().min(1),app_scope:z.enum(["main","arcade","casino","spin"]),wallet:z.string().trim().max(120).optional()}).parse(d))
+  .handler(async ({data}) => {
+    const user=await verifiedPlayer(data.initData,data.app_scope);
+    const cutoff=new Date(Date.now()-5*60*60*1000).toISOString();
+    const {data:pending,error}=await db.from("admin_withdrawal_offers").select("id,currency")
+      .eq("telegram_id",user.id).in("app_scope",[data.app_scope,"all"]).eq("status","pending").gte("created_at",cutoff);
+    if(error) throw new Error(error.message);
+    const list=(pending??[]) as Array<{id:string;currency:string}>;
+    if(!list.length) return {count:0};
+    const wallet=data.wallet?.trim()||"";
+    if(list.some(o=>o.currency==="TON")&&!/^(?:[UEk0][Qf][A-Za-z0-9_-]{46}|-?\\d:[a-fA-F0-9]{64})$/.test(wallet))
+      throw new Error("Enter a valid TON wallet address to accept all TON offers.");
+    let count=0;
+    for(const item of list){
+      const base={status:"accepted",responded_at:new Date().toISOString()};
+      const run=(body:Record<string,unknown>)=>db.from("admin_withdrawal_offers").update(body)
+        .eq("id",item.id).eq("telegram_id",user.id).eq("status","pending").select("id").maybeSingle();
+      let {data:updated,error:updateError}=await run(wallet&&item.currency==="TON"?{...base,wallet}:base);
+      if(missingColumn(updateError)) ({data:updated,error:updateError}=await run(base));
+      if(updateError) throw new Error(updateError.message);
+      if(updated) count++;
+    }
+    const who=user.username? `@${esc(String(user.username))}`:esc(String((user as any).first_name??"Player"));
+    await notifyOfferAdmins(`🟢 <b>Player accepted all pending withdrawal offers</b>\n\nPlayer: ${who} (<code>${user.id}</code>)\nSection: ${esc(sectionName[data.app_scope])}\nAccepted offers: <b>${count}</b>${wallet? `\nWallet: <code>${esc(wallet)}</code>`:""}\n\nReview the accepted offers in Admin → Payouts and mark them paid after sending payment.`);
+    return {count};
+  });
+
 export const getPlayerWithdrawalOffers = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({initData:z.string().min(1), app_scope:z.enum(["main","arcade","casino","spin"])}).parse(d))
   .handler(async ({data}) => {
