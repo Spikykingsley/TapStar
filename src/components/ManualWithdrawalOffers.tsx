@@ -76,7 +76,7 @@ export function PlayerWithdrawalOffers({initData,app}:{initData:string;app:"main
   const qc=useQueryClient();
   const q=useQuery({queryKey:["player-withdrawal-offers",app,initData],queryFn:()=>getPlayerWithdrawalOffers({data:{initData,app_scope:app}}),enabled:!!initData,refetchInterval:15000});
   const respond=useMutation({
-    mutationFn:({id,response}:{id:string;response:"accepted"|"rejected"})=>respondToWithdrawalOffer({data:{initData,offer_id:id,response}}),
+    mutationFn:({id,response}:{id:string;response:"accepted"|"rejected"})=>respondToWithdrawalOffer({data:{initData,offer_id:id,response,app_scope:app}}),
     onSuccess:()=>{toast.success("Your response has been recorded.");qc.invalidateQueries({queryKey:["player-withdrawal-offers",app,initData]});},
     onError:(e:Error)=>toast.error(e.message),
   });
