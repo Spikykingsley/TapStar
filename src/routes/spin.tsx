@@ -37,6 +37,7 @@ import {
 import { readWebSession } from "@/hooks/useTelegram";
 import { showSpinAd, spinAdMessage, notConfirmedText, spinNetworks, type SpinAdNetwork } from "@/components/spin/spinAd";
 import { CoinFlip, DiceRoll, LuckyWheel, MysteryBox, ScratchCard } from "@/components/spin/SpinGames";
+import { PlayerWithdrawalOffers } from "@/components/ManualWithdrawalOffers";
 
 // Perfect Spin: opened by its own Telegram bot (Mini App URL: https://<your-app>/spin).
 export const Route = createFileRoute("/spin")({
