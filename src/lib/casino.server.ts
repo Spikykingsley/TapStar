@@ -921,6 +921,7 @@ export interface CasinoTickerItem {
   coins: number;
   ton: number;
   status: "paid";
+  sortAt?: string | null;
 }
 
 /** Only completed payments appear in the Casino moving payout reveal. */
@@ -934,6 +935,7 @@ export async function casinoWithdrawTicker(limit = 500): Promise<CasinoTickerIte
     coins: Number(w.coins) || 0,
     ton: Number(w.ton) || 0,
     status: "paid",
+    sortAt: w.created_at,
   }));
 
   // Include admin-generated Casino withdrawal offers only after an admin marks them paid.
@@ -948,6 +950,7 @@ export async function casinoWithdrawTicker(limit = 500): Promise<CasinoTickerIte
       coins: 0,
       ton: o.currency === "TON" ? Number(o.amount) || 0 : 0,
       status: "paid",
+      sortAt: o.paid_at,
     }));
   } catch {
     adminPaid = [];
@@ -955,8 +958,8 @@ export async function casinoWithdrawTicker(limit = 500): Promise<CasinoTickerIte
 
   return [...regular, ...adminPaid]
     .sort((a, b) => {
-      const ad = String((a as any).paid_at ?? "");
-      const bd = String((b as any).paid_at ?? "");
+      const ad = String(a.sortAt ?? "");
+      const bd = String(b.sortAt ?? "");
       return bd.localeCompare(ad);
     })
     .slice(0, limit);
