@@ -1,0 +1,89 @@
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  adminSearchOfferUsers, adminGenerateWithdrawalOffers, adminListWithdrawalOffers,
+  adminEditWithdrawalOffer, getPlayerWithdrawalOffers, respondToWithdrawalOffer,
+} from "@/lib/manual-withdrawal.functions";
+
+type AppScope = "main" | "arcade" | "casino" | "spin" | "all";
+type Currency = "TON" | "STARS";
+const appName: Record<string,string> = {main:"TapStar Main",arcade:"Pixel Rush Arcade",casino:"Lucky Verse Casino",spin:"Perfect Spin",all:"All four sections"};
+const money = (n:number,c:string) => c==="TON" ? `${Number(n).toFixed(2)} TON` : `${Number(n).toLocaleString()} Stars`;
+
+export function AdminWithdrawalOffers({initData}:{initData:string}) {
+  const qc=useQueryClient();
+  const [search,setSearch]=useState("");
+  const [term,setTerm]=useState("");
+  const [selected,setSelected]=useState<number[]>([]);
+  const [count,setCount]=useState("1");
+  const [min,setMin]=useState("1");
+  const [max,setMax]=useState("10");
+  const [currency,setCurrency]=useState<Currency>("TON");
+  const [scope,setScope]=useState<AppScope>("all");
+  const users=useQuery({queryKey:["offer-users",term,initData],queryFn:()=>adminSearchOfferUsers({data:{initData,search:term}}),enabled:!!term});
+  const offers=useQuery({queryKey:["admin-withdrawal-offers",initData],queryFn:()=>adminListWithdrawalOffers({data:{initData}}),enabled:!!initData});
+  const generate=useMutation({
+    mutationFn:()=>adminGenerateWithdrawalOffers({data:{initData,telegram_ids:selected,count:Number(count),min_amount:Number(min),max_amount:Number(max),currency,app_scope:scope}}),
+    onSuccess:(r)=>{toast.success(`Generated ${r.offers.length} offers.`);setSelected([]);qc.invalidateQueries({queryKey:["admin-withdrawal-offers"]});},
+    onError:(e:Error)=>toast.error(e.message),
+  });
+  const edit=useMutation({
+    mutationFn:({id,change}:{id:string;change:"username"|"amount"|"paid"})=>adminEditWithdrawalOffer({data:{initData,id,change}}),
+    onSuccess:()=>qc.invalidateQueries({queryKey:["admin-withdrawal-offers"]}),
+    onError:(e:Error)=>toast.error(e.message),
+  });
+  const rows=offers.data?.offers??[];
+  const counts=useMemo(()=>({pending:rows.filter((x:any)=>x.status==="pending").length,accepted:rows.filter((x:any)=>x.status==="accepted").length,rejected:rows.filter((x:any)=>x.status==="rejected").length,paid:rows.filter((x:any)=>x.status==="paid").length}),[rows]);
+  return <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+    <div><h2 className="text-base font-bold">Admin withdrawal username generator</h2><p className="mt-1 text-xs text-muted-foreground">Select Telegram accounts, generate individual random username and amount offers, then copy each offer and send it privately. Each request has its own response.</p></div>
+    <div className="space-y-2">
+      <label className="block text-xs font-semibold">Find people by Telegram username, name or ID</label>
+      <div className="flex gap-2"><input value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>e.key==="Enter"&&setTerm(search.trim())} placeholder="@username or Telegram ID" className="min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm"/><Button size="sm" onClick={()=>{setSelected([]);setTerm(search.trim());}} disabled={!search.trim()}>Search</Button></div>
+      {users.isFetching&&<p className="text-xs text-muted-foreground">Searching accounts…</p>}
+      {(users.data?.users??[]).map((u:any)=><label key={u.telegram_id} className="flex items-center gap-2 rounded-lg border border-border p-2 text-sm"><input type="checkbox" checked={selected.includes(u.telegram_id)} onChange={e=>setSelected(old=>e.target.checked?[...old,u.telegram_id]:old.filter(x=>x!==u.telegram_id))}/><span className="min-w-0 flex-1"><b>{u.first_name||u.username||"Player"}</b><span className="block text-[11px] text-muted-foreground">@{u.username||"—"} · {u.telegram_id}</span></span><span className="text-[10px] text-muted-foreground">{u.apps.join(", ")}</span></label>)}
+      {!!users.data?.users?.length&&<div className="flex gap-2"><Button size="sm" variant="secondary" onClick={()=>setSelected(users.data!.users.map((u:any)=>u.telegram_id))}>Select results</Button><Button size="sm" variant="ghost" onClick={()=>setSelected([])}>Clear</Button></div>}
+      {users.data&&!users.data.users.length&&<p className="text-xs text-muted-foreground">No matching account found.</p>}
+    </div>
+    <div className="grid grid-cols-2 gap-2">
+      <label className="text-xs font-semibold">Offers per selected account<input type="number" min="1" max="25" value={count} onChange={e=>setCount(e.target.value)} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"/></label>
+      <label className="text-xs font-semibold">App / withdrawal page<select value={scope} onChange={e=>setScope(e.target.value as AppScope)} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"><option value="all">All four sections</option><option value="main">TapStar Main</option><option value="arcade">Pixel Rush Arcade</option><option value="casino">Lucky Verse Casino</option><option value="spin">Perfect Spin</option></select></label>
+      <label className="text-xs font-semibold">Minimum amount<input inputMode="decimal" value={min} onChange={e=>setMin(e.target.value)} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"/></label>
+      <label className="text-xs font-semibold">Maximum amount<input inputMode="decimal" value={max} onChange={e=>setMax(e.target.value)} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"/></label>
+      <label className="col-span-2 text-xs font-semibold">Currency<select value={currency} onChange={e=>setCurrency(e.target.value as Currency)} disabled={scope!=="main"} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm disabled:opacity-60"><option value="TON">TON</option><option value="STARS">Telegram Stars</option></select></label>
+    </div>
+    {scope!=="main"&&currency==="STARS"&&<p className="text-xs text-amber-600">Stars offers are only available on TapStar Main.</p>}
+    <Button className="w-full" disabled={generate.isPending||!selected.length||!(Number(count)>0)||!(Number(min)>0)||!(Number(max)>=Number(min))} onClick={()=>generate.mutate()}>{generate.isPending?"Generating…":`Generate for ${selected.length} selected account(s)`}</Button>
+    <div className="grid grid-cols-4 gap-1 text-center">{(["pending","accepted","rejected","paid"] as const).map(k=><div key={k} className="rounded-lg bg-secondary/60 p-2"><b className="block text-lg tabular-nums">{counts[k]}</b><span className="text-[10px] capitalize text-muted-foreground">{k}</span></div>)}</div>
+    <div className="space-y-2">
+      <div className="flex items-center justify-between"><h3 className="font-bold">Generated offers</h3><Button size="sm" variant="secondary" onClick={()=>offers.refetch()}>Refresh</Button></div>
+      {offers.isPending&&<p className="text-xs text-muted-foreground">Loading offers…</p>}
+      {rows.map((o:any)=><article key={o.id} className="space-y-2 rounded-xl border border-border p-3">
+        <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="break-all">{o.display_username}</b><p className="text-sm font-bold text-primary">{money(Number(o.amount),o.currency)}</p><p className="text-[11px] text-muted-foreground">Telegram ID: {o.telegram_id} · {appName[o.app_scope]}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold capitalize ${o.status==="accepted"?"bg-emerald-500/15 text-emerald-600":o.status==="paid"?"bg-blue-500/15 text-blue-600":o.status==="rejected"?"bg-rose-500/15 text-rose-600":"bg-amber-500/15 text-amber-600"}`}>{o.status}</span></div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" onClick={()=>{const txt=`TapStar Admin Withdrawal Request\nUsername: ${o.display_username}\nAmount: ${money(Number(o.amount),o.currency)}\nSection: ${appName[o.app_scope]}\nRequest ID: ${o.id}`;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(()=>toast.success("Offer copied.")).catch(()=>toast.error("Could not copy offer."));else toast.error("Clipboard is unavailable.");}}>Copy offer</Button>
+          {o.status==="pending"&&<><Button size="sm" variant="outline" disabled={edit.isPending} onClick={()=>edit.mutate({id:o.id,change:"username"})}>New username</Button><Button size="sm" variant="outline" disabled={edit.isPending} onClick={()=>edit.mutate({id:o.id,change:"amount"})}>New amount</Button></>}
+          {o.status==="accepted"&&<Button size="sm" disabled={edit.isPending} onClick={()=>edit.mutate({id:o.id,change:"paid"})}>Mark paid</Button>}
+        </div>
+      </article>)}
+      {!offers.isPending&&!rows.length&&<p className="text-center text-xs text-muted-foreground">No generated offers yet.</p>}
+    </div>
+  </section>;
+}
+
+export function PlayerWithdrawalOffers({initData,app}:{initData:string;app:"main"|"arcade"|"casino"|"spin"}) {
+  const qc=useQueryClient();
+  const q=useQuery({queryKey:["player-withdrawal-offers",app,initData],queryFn:()=>getPlayerWithdrawalOffers({data:{initData,app_scope:app}}),enabled:!!initData,refetchInterval:15000});
+  const respond=useMutation({
+    mutationFn:({id,response}:{id:string;response:"accepted"|"rejected"})=>respondToWithdrawalOffer({data:{initData,offer_id:id,response}}),
+    onSuccess:()=>{toast.success("Your response has been recorded.");qc.invalidateQueries({queryKey:["player-withdrawal-offers",app,initData]});},
+    onError:(e:Error)=>toast.error(e.message),
+  });
+  if(q.isPending||!q.data?.offers?.length)return null;
+  return <section className="space-y-3 rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4"><div><h3 className="font-bold">Admin withdrawal requests</h3><p className="text-xs text-muted-foreground">These offers were sent privately by the TapStar admin. Respond to each request separately.</p></div>
+    {(q.data.offers as any[]).map(o=><article key={o.id} className="rounded-xl border border-border bg-card p-3"><div className="flex items-start justify-between gap-2"><div><p className="text-xs text-muted-foreground">Username</p><b className="break-all">{o.display_username}</b><p className="mt-2 text-xs text-muted-foreground">Offered amount</p><b className="text-lg text-primary">{money(Number(o.amount),o.currency)}</b></div><span className="rounded-full bg-secondary px-2 py-1 text-[10px] capitalize">{o.status}</span></div>
+      {o.status==="pending"?<div className="mt-3 grid grid-cols-2 gap-2"><Button disabled={respond.isPending} onClick={()=>respond.mutate({id:o.id,response:"accepted"})}>Accept</Button><Button variant="destructive" disabled={respond.isPending} onClick={()=>respond.mutate({id:o.id,response:"rejected"})}>Reject</Button></div>:<p className="mt-2 text-xs text-muted-foreground">{o.status==="accepted"?"You accepted this offer. The admin will arrange payment and update the status after paying.":o.status==="paid"?"This offer has been marked paid.": "You rejected this offer."}</p>}
+    </article>)}
+  </section>;
+}
