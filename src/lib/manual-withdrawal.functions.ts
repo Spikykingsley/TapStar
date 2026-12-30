@@ -13,7 +13,7 @@ const family = ["Okoro","Mensah","Silva","Tanaka","Khan","Novak","Bello","Costa"
 function makeUsername() {
   const a = given[randomInt(given.length)]!.normalize("NFKD").replace(/[^a-zA-Z]/g,"");
   const b = family[randomInt(family.length)]!.normalize("NFKD").replace(/[^a-zA-Z]/g,"");
-  return (a + b + String(randomInt(10, 100))).toLowerCase();
+  return (a + b + String(randomInt(1000, 10000))).toLowerCase();
 }
 function makeAmount(min: number, max: number, currency: "TON" | "STARS") {
   const step = currency === "TON" ? 0.5 : 5;
