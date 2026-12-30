@@ -27,31 +27,35 @@ export const adminSearchOfferUsers = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ initData: z.string(), search: z.string().max(80).default("") }).parse(d))
   .handler(async ({ data }) => {
     await requireAdmin(data.initData);
-    const term = data.search.trim();
-    if (!term) return { users: [] };
-    const numeric = /^\d+$/.test(term);
-    const [main, arcade, casino, spin] = await Promise.all([
-      db.from("profiles").select("telegram_id,username,first_name").limit(500),
-      db.from("arcade_players").select("tg_id,username,first_name").limit(500),
-      db.from("casino_players").select("tg_id,username,first_name").limit(500),
-      db.from("spin_players").select("tg_id,username,first_name").limit(500),
+    const raw = data.search.trim();
+    if (!raw) return { users: [] };
+    const numeric = /^\d+$/.test(raw);
+    const term = raw.replace(/^@/, "").replace(/[%,]/g, "");
+    const lookup = (table:string,idCol:string) => numeric
+      ? db.from(table).select(idCol+",username,first_name").eq(idCol,Number(term)).limit(80)
+      : db.from(table).select(idCol+",username,first_name").ilike("username",`%${term}%`).limit(80);
+    const lookups = await Promise.all([
+      lookup("profiles","telegram_id"), lookup("arcade_players","tg_id"),
+      lookup("casino_players","tg_id"), lookup("spin_players","tg_id"),
+      ...(!numeric ? [
+        db.from("profiles").select("telegram_id,username,first_name").ilike("first_name",`%${term}%`).limit(80),
+        db.from("arcade_players").select("tg_id,username,first_name").ilike("first_name",`%${term}%`).limit(80),
+        db.from("casino_players").select("tg_id,username,first_name").ilike("first_name",`%${term}%`).limit(80),
+        db.from("spin_players").select("tg_id,username,first_name").ilike("first_name",`%${term}%`).limit(80),
+      ] : []),
     ]);
-    for (const r of [main, arcade, casino, spin]) if (r.error) throw new Error(r.error.message);
+    for (const r of lookups) if (r.error) throw new Error(r.error.message);
     const map = new Map<number, { telegram_id:number; username:string|null; first_name:string|null; apps:string[] }>();
-    const add = (id: unknown, username: unknown, first: unknown, app: string) => {
-      const n = Number(id); if (!n) return;
-      const u = String(username ?? ""); const f = String(first ?? "");
-      if (numeric ? String(n) !== term : !((u.toLowerCase().includes(term.replace(/^@/,"").toLowerCase())) || f.toLowerCase().includes(term.toLowerCase()))) return;
-      const old = map.get(n) ?? { telegram_id:n, username:u || null, first_name:f || null, apps:[] };
-      if (!old.username && u) old.username=u; if (!old.first_name && f) old.first_name=f;
-      if (!old.apps.includes(app)) old.apps.push(app);
-      map.set(n,old);
-    };
-    (main.data ?? []).forEach((x:any)=>add(x.telegram_id,x.username,x.first_name,"main"));
-    (arcade.data ?? []).forEach((x:any)=>add(x.tg_id,x.username,x.first_name,"arcade"));
-    (casino.data ?? []).forEach((x:any)=>add(x.tg_id,x.username,x.first_name,"casino"));
-    (spin.data ?? []).forEach((x:any)=>add(x.tg_id,x.username,x.first_name,"spin"));
-    return { users: [...map.values()].sort((a,b)=>a.telegram_id-b.telegram_id).slice(0,80) };
+    const add = (rows:any[],app:string,idCol:string) => (rows??[]).forEach((x:any)=>{
+      const id=Number(x[idCol]); if(!id) return;
+      const old=map.get(id)??{telegram_id:id,username:null,first_name:null,apps:[]};
+      old.username=old.username??x.username??null; old.first_name=old.first_name??x.first_name??null;
+      if(!old.apps.includes(app))old.apps.push(app); map.set(id,old);
+    });
+    add(lookups[0].data,"main","telegram_id"); add(lookups[1].data,"arcade","tg_id");
+    add(lookups[2].data,"casino","tg_id"); add(lookups[3].data,"spin","tg_id");
+    if(!numeric){add(lookups[4].data,"main","telegram_id");add(lookups[5].data,"arcade","tg_id");add(lookups[6].data,"casino","tg_id");add(lookups[7].data,"spin","tg_id");}
+    return { users:[...map.values()].sort((a,b)=>a.telegram_id-b.telegram_id).slice(0,80) };
   });
 
 export const adminGenerateWithdrawalOffers = createServerFn({ method: "POST" })
