@@ -100,7 +100,7 @@ export const host = {
     throw new Error("Unknown part of the app.");
   },
 
-  async admin(initData: string): Promise<void> {
+  async admin(initData: string, _passcode?: string): Promise<void> {
     const { requireAdmin } = await import("./admin.server");
     await requireAdmin(initData);
   },

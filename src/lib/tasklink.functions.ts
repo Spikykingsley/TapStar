@@ -26,22 +26,22 @@ export const claimAppTaskFn = createServerFn({ method: "POST" })
   });
 
 export const adminGetTaskLink = createServerFn({ method: "POST" })
-  .inputValidator((d: { initData: string }) => d)
+  .inputValidator((d: { initData: string; passcode?: string }) => d)
   .handler(async ({ data }) => {
     const { adminTaskLink } = await import("./tasklink.server");
-    return adminTaskLink(String(data.initData ?? ""));
+    return adminTaskLink(String(data.initData ?? ""), String(data.passcode ?? ""));
   });
 
 export const adminSaveTaskLinkFn = createServerFn({ method: "POST" })
-  .inputValidator((d: { initData: string; config: TaskLinkConfig }) => d)
+  .inputValidator((d: { initData: string; passcode?: string; config: TaskLinkConfig }) => d)
   .handler(async ({ data }) => {
     const { adminSaveTaskLink } = await import("./tasklink.server");
-    return adminSaveTaskLink(String(data.initData ?? ""), data.config);
+    return adminSaveTaskLink(String(data.initData ?? ""), data.config, String(data.passcode ?? ""));
   });
 
 export const adminAppGoalsFn = createServerFn({ method: "POST" })
-  .inputValidator((d: { initData: string; name: string; url: string }) => d)
+  .inputValidator((d: { initData: string; passcode?: string; name: string; url: string }) => d)
   .handler(async ({ data }) => {
     const { adminAppGoals } = await import("./tasklink.server");
-    return adminAppGoals(String(data.initData ?? ""), { name: String(data.name ?? ""), url: String(data.url ?? "") });
+    return adminAppGoals(String(data.initData ?? ""), { name: String(data.name ?? ""), url: String(data.url ?? "") }, String(data.passcode ?? ""));
   });

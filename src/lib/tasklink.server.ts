@@ -311,8 +311,8 @@ export interface TaskLinkAdminView {
   secretSet: boolean;
 }
 
-export async function adminTaskLink(initData: string): Promise<TaskLinkAdminView> {
-  await host.admin(initData);
+export async function adminTaskLink(initData: string, passcode = ""): Promise<TaskLinkAdminView> {
+  await host.admin(initData, passcode);
   const [config, selfGoals] = await Promise.all([readTaskLinkConfig(), host.goals()]);
   const stats: TaskLinkAdminView["stats"] = {};
   const rows = ((await db("tasklink_starts?select=task_id,claimed_at&limit=50000")) ?? []) as Array<{ task_id: string; claimed_at: string | null }>;
@@ -324,14 +324,18 @@ export async function adminTaskLink(initData: string): Promise<TaskLinkAdminView
   return { appName: host.appName, spaces: host.spaces, config, selfGoals, stats, secretSet: !!secret() };
 }
 
-export async function adminSaveTaskLink(initData: string, cfg: TaskLinkConfig): Promise<TaskLinkConfig> {
-  await host.admin(initData);
+export async function adminSaveTaskLink(initData: string, cfg: TaskLinkConfig, passcode = ""): Promise<TaskLinkConfig> {
+  await host.admin(initData, passcode);
   return writeTaskLinkConfig(cfg);
 }
 
 /** The goals another app offers, for the task editor. Also checks the two apps can talk. */
-export async function adminAppGoals(initData: string, app: { name: string; url: string }): Promise<{ app: string; goals: TaskGoal[] }> {
-  await host.admin(initData);
+export async function adminAppGoals(
+  initData: string,
+  app: { name: string; url: string },
+  passcode = "",
+): Promise<{ app: string; goals: TaskGoal[] }> {
+  await host.admin(initData, passcode);
   const { cleanAppUrl } = await import("./tasklink");
   const url = cleanAppUrl(app.url);
   if (!url) throw new Error("Enter the app's https:// web address.");

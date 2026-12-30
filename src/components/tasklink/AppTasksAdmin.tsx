@@ -10,7 +10,7 @@ const input = "w-full rounded-lg border border-white/15 bg-black/30 px-2 py-1.5 
 const btn = "rounded-lg bg-white/15 px-3 py-1.5 text-xs font-bold disabled:opacity-40";
 const primary = "rounded-lg bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-40";
 
-export function AppTasksAdmin({ initData }: { initData: string }) {
+export function AppTasksAdmin({ initData, passcode = "" }: { initData: string; passcode?: string }) {
   const [view, setView] = useState<View | null>(null);
   const [cfg, setCfg] = useState<TaskLinkConfig>({ apps: [], tasks: [] });
   const [goals, setGoals] = useState<Record<string, TaskGoal[]>>({});
@@ -20,7 +20,7 @@ export function AppTasksAdmin({ initData }: { initData: string }) {
 
   async function load() {
     try {
-      const v = await adminGetTaskLink({ data: { initData } });
+      const v = await adminGetTaskLink({ data: { initData, passcode } });
       setView(v);
       setCfg(v.config);
       setGoals((g) => ({ ...g, self: v.selfGoals }));
@@ -32,12 +32,12 @@ export function AppTasksAdmin({ initData }: { initData: string }) {
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initData]);
+  }, [initData, passcode]);
 
   async function loadGoals(app: LinkedApp) {
     setLoadingApp(app.id);
     try {
-      const out = await adminAppGoalsFn({ data: { initData, name: app.name, url: app.url } });
+      const out = await adminAppGoalsFn({ data: { initData, passcode, name: app.name, url: app.url } });
       setGoals((g) => ({ ...g, [app.id]: out.goals }));
       setMsg(`✅ ${out.app} answered: ${out.goals.length} goals available.`);
     } catch (e) {
@@ -50,7 +50,7 @@ export function AppTasksAdmin({ initData }: { initData: string }) {
   async function save() {
     setSaving(true);
     try {
-      const clean = await adminSaveTaskLinkFn({ data: { initData, config: cfg } });
+      const clean = await adminSaveTaskLinkFn({ data: { initData, passcode, config: cfg } });
       setCfg(clean);
       setMsg("✅ Saved.");
     } catch (e) {
