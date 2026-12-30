@@ -56,6 +56,7 @@ import {
 import { formatNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { AiAdminPanel } from "@/components/admin/AiAdminPanel";
+import { AdminWithdrawalOffers } from "@/components/ManualWithdrawalOffers";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
