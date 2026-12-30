@@ -98,8 +98,8 @@ export const adminEditWithdrawalOffer = createServerFn({ method: "POST" })
   }).parse(d))
   .handler(async ({ data }) => {
     await requireAdmin(data.initData);
-    const patch:any = data.change==="username" ? {display_username:makeUsername()} :
-      data.change==="amount" ? (data.amount ? {amount:data.amount} : null) :
+    const patch: Record<string, unknown> = data.change==="username" ? {display_username:makeUsername()} :
+      data.change==="amount" ? (data.amount ? {amount:data.amount} : {}) :
       {status:"paid",paid_at:new Date().toISOString()};
     if (data.change==="amount" && !data.amount) {
       const {data:current,error:readError}=await db.from("admin_withdrawal_offers").select("min_amount,max_amount,currency").eq("id",data.id).eq("status","pending").maybeSingle();
