@@ -4,13 +4,13 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   adminSearchOfferUsers, adminGenerateWithdrawalOffers, adminListWithdrawalOffers,
-  adminEditWithdrawalOffer, getPlayerWithdrawalOffers, respondToWithdrawalOffer,
+  adminEditWithdrawalOffer, getPlayerWithdrawalOffers, respondToWithdrawalOffer, adminMarkAllAcceptedWithdrawalOffers, respondToAllWithdrawalOffers,
 } from "@/lib/manual-withdrawal.functions";
 
 type AppScope = "main" | "arcade" | "casino" | "spin" | "all";
 type Currency = "TON" | "STARS";
 const appName: Record<string,string> = {main:"TapStar Main",arcade:"Pixel Rush Arcade",casino:"Lucky Verse Casino",spin:"Perfect Spin",all:"All four sections"};
-const money = (n:number,c:string) => c==="TON" ? `${Number(n).toFixed(2)} TON` : `${Number(n).toLocaleString()} Stars`;
+const money = (n:number,c:string) => c==="TON" ? `${Number(n).toFixed(4).replace(/0+$/,"").replace(/\.$/,"")} TON` : `${Number(n).toLocaleString()} Stars`;
 
 export function AdminWithdrawalOffers({initData}:{initData:string}) {
   const qc=useQueryClient();
@@ -18,7 +18,7 @@ export function AdminWithdrawalOffers({initData}:{initData:string}) {
   const [term,setTerm]=useState("");
   const [selected,setSelected]=useState<number[]>([]);
   const [count,setCount]=useState("1");
-  const [min,setMin]=useState("1");
+  const [min,setMin]=useState("0.5");
   const [max,setMax]=useState("10");
   const [currency,setCurrency]=useState<Currency>("TON");
   const [scope,setScope]=useState<AppScope>("all");
@@ -37,6 +37,12 @@ export function AdminWithdrawalOffers({initData}:{initData:string}) {
     onError:(e:Error)=>toast.error(e.message),
   });
   const rows=offers.data?.offers??[];
+  const markAll=useMutation({
+    mutationFn:()=>adminMarkAllAcceptedWithdrawalOffers({data:{initData}}),
+    onSuccess:(r:any)=>{toast.success(`Marked ${r.count} accepted offer(s) as paid.`);qc.invalidateQueries({queryKey:["admin-withdrawal-offers"]});},
+    onError:(e:Error)=>toast.error(e.message),
+  });
+
   const counts=useMemo(()=>({pending:rows.filter((x:any)=>x.status==="pending").length,accepted:rows.filter((x:any)=>x.status==="accepted").length,rejected:rows.filter((x:any)=>x.status==="rejected").length,paid:rows.filter((x:any)=>x.status==="paid").length}),[rows]);
   return <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
     <div><h2 className="text-base font-bold">Admin withdrawal username generator</h2><p className="mt-1 text-xs text-muted-foreground">Select Telegram accounts and generate random username and amount offers. Each player gets a bot message and sees the offers in the Wallet tab of the chosen section. You get a bot message when they accept, with the wallet to pay.</p></div>
@@ -59,7 +65,7 @@ export function AdminWithdrawalOffers({initData}:{initData:string}) {
     <Button className="w-full" disabled={generate.isPending||!selected.length||!(Number(count)>0)||!(Number(min)>0)||!(Number(max)>=Number(min))} onClick={()=>generate.mutate()}>{generate.isPending?"Generating…":`Generate for ${selected.length} selected account(s)`}</Button>
     <div className="grid grid-cols-4 gap-1 text-center">{(["pending","accepted","rejected","paid"] as const).map(k=><div key={k} className="rounded-lg bg-secondary/60 p-2"><b className="block text-lg tabular-nums">{counts[k]}</b><span className="text-[10px] capitalize text-muted-foreground">{k}</span></div>)}</div>
     <div className="space-y-2">
-      <div className="flex items-center justify-between"><h3 className="font-bold">Generated offers</h3><Button size="sm" variant="secondary" onClick={()=>offers.refetch()}>Refresh</Button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-bold">Generated offers</h3><div className="flex gap-2"><Button size="sm" variant="outline" disabled={markAll.isPending||counts.accepted===0} onClick={()=>{if(confirm(`Mark all ${counts.accepted} accepted offers as paid?`))markAll.mutate();}}>{markAll.isPending?"Saving…":"Mark all accepted paid"}</Button><Button size="sm" variant="secondary" onClick={()=>offers.refetch()}>Refresh</Button></div></div>
       {offers.isPending&&<p className="text-xs text-muted-foreground">Loading offers…</p>}
       {rows.map((o:any)=><article key={o.id} className="space-y-2 rounded-xl border border-border p-3">
         <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="break-all">{o.display_username}</b><p className="text-sm font-bold text-primary">{money(Number(o.amount),o.currency)}</p><p className="text-[11px] text-muted-foreground">Telegram ID: {o.telegram_id} · {appName[o.app_scope]}</p>{o.wallet&&<p className="mt-1 break-all font-mono text-[11px]">Pay to: {o.wallet}</p>}{o.payment_ref&&<a className="mt-1 block break-all text-[11px] text-primary underline" href={o.payment_ref.startsWith("http")?o.payment_ref:`https://tonviewer.com/transaction/${o.payment_ref}`} target="_blank" rel="noreferrer">Payment: {o.payment_ref}</a>}</div><span className={`rounded-full px-2 py-1 text-[10px] font-bold capitalize ${o.status==="accepted"?"bg-emerald-500/15 text-emerald-600":o.status==="paid"?"bg-blue-500/15 text-blue-600":o.status==="rejected"?"bg-rose-500/15 text-rose-600":"bg-amber-500/15 text-amber-600"}`}>{o.status}</span></div>
@@ -88,6 +94,11 @@ export function PlayerWithdrawalOffers({initData,app,hideWhenEmpty=false}:{initD
   const [accepting,setAccepting]=useState<string|null>(null);
   const [wallet,setWallet]=useState(()=>{try{return localStorage.getItem(walletKey[app])??"";}catch{return "";}});
   const q=useQuery({queryKey:["player-withdrawal-offers",app,initData],queryFn:()=>getPlayerWithdrawalOffers({data:{initData,app_scope:app}}),enabled:!!initData,refetchInterval:15000});
+  const acceptAll=useMutation({
+    mutationFn:()=>respondToAllWithdrawalOffers({data:{initData,app_scope:app,...(wallet.trim()?{wallet:wallet.trim()}:{})}}),
+    onSuccess:(r:any)=>{toast.success(`Accepted ${r.count} offer(s).`);try{if(wallet.trim())localStorage.setItem(walletKey[app],wallet.trim());}catch{}qc.invalidateQueries({queryKey:["player-withdrawal-offers",app,initData]});},
+    onError:(e:Error)=>toast.error(e.message),
+  });
   const respond=useMutation({
     mutationFn:({id,response,wallet}:{id:string;response:"accepted"|"rejected";wallet?:string})=>respondToWithdrawalOffer({data:{initData,offer_id:id,response,app_scope:app,...(wallet?{wallet}:{})}}),
     onSuccess:(_r,v)=>{toast.success(v.response==="accepted"?"Accepted. The admin has been told and will send your payment.":"Offer rejected.");if(v.wallet){try{localStorage.setItem(walletKey[app],v.wallet);}catch{}}setAccepting(null);qc.invalidateQueries({queryKey:["player-withdrawal-offers",app,initData]});},
@@ -99,8 +110,13 @@ export function PlayerWithdrawalOffers({initData,app,hideWhenEmpty=false}:{initD
   const offers=q.data?.offers??[];
   if(!offers.length&&hideWhenEmpty)return null;
   return <section className="space-y-3 rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4 text-left">
-    <div><h3 className="font-bold">Admin withdrawal requests</h3><p className="text-xs text-muted-foreground">These offers are assigned to your Telegram account. Respond to each request separately.</p></div>
+    <div><h3 className="font-bold">Admin withdrawal requests</h3><p className="text-xs text-muted-foreground">Offers are assigned to your Telegram account. You can respond individually or accept all pending offers together.</p></div>
     {!offers.length&&<p className="rounded-lg border border-border bg-card p-3 text-xs text-muted-foreground">No admin withdrawal offers were found for this Telegram account in this section.</p>}
+    {offers.some((o:any)=>o.status==="pending")&&<div className="space-y-2 rounded-lg border border-border bg-card p-3">
+      {offers.some((o:any)=>o.status==="pending"&&o.currency==="TON")&&<label className="block text-xs font-semibold">TON wallet for all pending TON offers<input value={wallet} onChange={e=>setWallet(e.target.value.trim())} placeholder="UQ… or EQ…" className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs"/></label>}
+      <Button className="w-full" disabled={acceptAll.isPending} onClick={()=>acceptAll.mutate()}>{acceptAll.isPending?"Accepting…":`Accept all ${offers.filter((o:any)=>o.status==="pending").length} pending offers`}</Button>
+    </div>}
+
     {offers.map((o:any)=>{const needsWallet=o.currency==="TON";const valid=TON_RE.test(wallet.trim());const link=o.payment_ref?(o.payment_ref.startsWith("http")?o.payment_ref:`https://tonviewer.com/transaction/${o.payment_ref}`):"";return <article key={o.id} className="rounded-xl border border-border bg-card p-3"><div className="flex items-start justify-between gap-2"><div><p className="text-xs text-muted-foreground">Username</p><b className="break-all">{o.display_username}</b><p className="mt-2 text-xs text-muted-foreground">Offered amount</p><b className="text-lg text-primary">{money(Number(o.amount),o.currency)}</b></div><span className="rounded-full bg-secondary px-2 py-1 text-[10px] capitalize">{o.status}</span></div>
       {o.status==="pending"?(accepting===o.id&&needsWallet?<div className="mt-3 space-y-2"><label className="block text-xs font-semibold">Your TON wallet address<input value={wallet} onChange={e=>setWallet(e.target.value.trim())} placeholder="UQ… or EQ…" className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs"/></label>{wallet&&!valid&&<p className="text-[11px] text-destructive">That doesn't look like a TON wallet address.</p>}<div className="grid grid-cols-2 gap-2"><Button disabled={respond.isPending||!valid} onClick={()=>respond.mutate({id:o.id,response:"accepted",wallet:wallet.trim()})}>{respond.isPending?"Sending…":"Confirm accept"}</Button><Button variant="outline" onClick={()=>setAccepting(null)}>Back</Button></div></div>
         :<div className="mt-3 grid grid-cols-2 gap-2"><Button disabled={respond.isPending} onClick={()=>needsWallet?setAccepting(o.id):respond.mutate({id:o.id,response:"accepted"})}>Accept</Button><Button variant="destructive" disabled={respond.isPending} onClick={()=>respond.mutate({id:o.id,response:"rejected"})}>Reject</Button></div>)
