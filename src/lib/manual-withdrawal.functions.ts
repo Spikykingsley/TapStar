@@ -230,7 +230,7 @@ export const respondToAllWithdrawalOffers = createServerFn({ method: "POST" })
     const list=(pending??[]) as Array<{id:string;currency:string}>;
     if(!list.length) return {count:0};
     const wallet=data.wallet?.trim()||"";
-    if(list.some(o=>o.currency==="TON")&&!/^(?:[UEk0][Qf][A-Za-z0-9_-]{46}|-?\\d:[a-fA-F0-9]{64})$/.test(wallet))
+    if(list.some(o=>o.currency==="TON")&&!/^(?:[UEk0][Qf][A-Za-z0-9_-]{46}|-?\d:[a-fA-F0-9]{64})$/.test(wallet))
       throw new Error("Enter a valid TON wallet address to accept all TON offers.");
     let count=0;
     for(const item of list){
