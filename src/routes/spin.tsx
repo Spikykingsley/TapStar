@@ -900,6 +900,7 @@ function Wallet({
   return (
     <div className="space-y-4">
       {home.proofs.showBanner && <ProofBanner url={home.proofs.channelUrl} onOpen={() => document.getElementById("spin-proofs")?.scrollIntoView({ behavior: "smooth" })} />}
+      <PlayerWithdrawalOffers initData={initData} app="spin" hideWhenEmpty />
       <section className="rounded-[28px] bg-gradient-to-br from-amber-300 via-pink-500 to-violet-600 p-[3px]">
         <div className="rounded-[25px] bg-[#1b0c3f] p-5 text-center">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-violet-200/70">Your balance</p>

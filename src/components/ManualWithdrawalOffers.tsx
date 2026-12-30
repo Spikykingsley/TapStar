@@ -22,22 +22,24 @@ export function AdminWithdrawalOffers({initData}:{initData:string}) {
   const [max,setMax]=useState("10");
   const [currency,setCurrency]=useState<Currency>("TON");
   const [scope,setScope]=useState<AppScope>("all");
+  const [payingId,setPayingId]=useState<string|null>(null);
+  const [ref,setRef]=useState("");
   const users=useQuery({queryKey:["offer-users",term,initData],queryFn:()=>adminSearchOfferUsers({data:{initData,search:term}}),enabled:!!term});
   const offers=useQuery({queryKey:["admin-withdrawal-offers",initData],queryFn:()=>adminListWithdrawalOffers({data:{initData}}),enabled:!!initData});
   const generate=useMutation({
     mutationFn:()=>adminGenerateWithdrawalOffers({data:{initData,telegram_ids:selected,count:Number(count),min_amount:Number(min),max_amount:Number(max),currency,app_scope:scope}}),
-    onSuccess:(r)=>{toast.success(`Generated ${r.offers.length} offers.`);setSelected([]);qc.invalidateQueries({queryKey:["admin-withdrawal-offers"]});},
+    onSuccess:(r:any)=>{toast.success(`Generated ${r.offers.length} offers. Bot message delivered to ${r.notified} of ${r.players} player(s).`);if(r.notified<r.players)toast.warning("Some players could not be messaged (they may not have started the bot). Copy the offer and send it to them.");setSelected([]);qc.invalidateQueries({queryKey:["admin-withdrawal-offers"]});},
     onError:(e:Error)=>toast.error(e.message),
   });
   const edit=useMutation({
-    mutationFn:({id,change}:{id:string;change:"username"|"amount"|"paid"})=>adminEditWithdrawalOffer({data:{initData,id,change}}),
-    onSuccess:()=>qc.invalidateQueries({queryKey:["admin-withdrawal-offers"]}),
+    mutationFn:({id,change,payment_ref}:{id:string;change:"username"|"amount"|"paid";payment_ref?:string})=>adminEditWithdrawalOffer({data:{initData,id,change,...(payment_ref?{payment_ref}:{})}}),
+    onSuccess:(r:any,v)=>{if(v.change==="paid"){toast.success(r.refSaved?"Marked paid. The player was told and the payment link was saved.":"Marked paid and the player was told. Run the latest SQL update in Supabase to also save payment links.");setPayingId(null);setRef("");}qc.invalidateQueries({queryKey:["admin-withdrawal-offers"]});},
     onError:(e:Error)=>toast.error(e.message),
   });
   const rows=offers.data?.offers??[];
   const counts=useMemo(()=>({pending:rows.filter((x:any)=>x.status==="pending").length,accepted:rows.filter((x:any)=>x.status==="accepted").length,rejected:rows.filter((x:any)=>x.status==="rejected").length,paid:rows.filter((x:any)=>x.status==="paid").length}),[rows]);
   return <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
-    <div><h2 className="text-base font-bold">Admin withdrawal username generator</h2><p className="mt-1 text-xs text-muted-foreground">Select Telegram accounts, generate individual random username and amount offers, then copy each offer and send it privately. Each request has its own response.</p></div>
+    <div><h2 className="text-base font-bold">Admin withdrawal username generator</h2><p className="mt-1 text-xs text-muted-foreground">Select Telegram accounts and generate random username and amount offers. Each player gets a bot message and sees the offers in the Wallet tab of the chosen section. You get a bot message when they accept, with the wallet to pay.</p></div>
     <div className="space-y-2">
       <label className="block text-xs font-semibold">Find people by Telegram username, name or ID</label>
       <div className="flex gap-2"><input value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>e.key==="Enter"&&setTerm(search.trim())} placeholder="@username or Telegram ID" className="min-w-0 flex-1 rounded-lg border border-input bg-background px-3 py-2 text-sm"/><Button size="sm" onClick={()=>{setSelected([]);setTerm(search.trim());}} disabled={!search.trim()}>Search</Button></div>
@@ -60,35 +62,49 @@ export function AdminWithdrawalOffers({initData}:{initData:string}) {
       <div className="flex items-center justify-between"><h3 className="font-bold">Generated offers</h3><Button size="sm" variant="secondary" onClick={()=>offers.refetch()}>Refresh</Button></div>
       {offers.isPending&&<p className="text-xs text-muted-foreground">Loading offers…</p>}
       {rows.map((o:any)=><article key={o.id} className="space-y-2 rounded-xl border border-border p-3">
-        <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="break-all">{o.display_username}</b><p className="text-sm font-bold text-primary">{money(Number(o.amount),o.currency)}</p><p className="text-[11px] text-muted-foreground">Telegram ID: {o.telegram_id} · {appName[o.app_scope]}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold capitalize ${o.status==="accepted"?"bg-emerald-500/15 text-emerald-600":o.status==="paid"?"bg-blue-500/15 text-blue-600":o.status==="rejected"?"bg-rose-500/15 text-rose-600":"bg-amber-500/15 text-amber-600"}`}>{o.status}</span></div>
+        <div className="flex items-start justify-between gap-2"><div className="min-w-0"><b className="break-all">{o.display_username}</b><p className="text-sm font-bold text-primary">{money(Number(o.amount),o.currency)}</p><p className="text-[11px] text-muted-foreground">Telegram ID: {o.telegram_id} · {appName[o.app_scope]}</p>{o.wallet&&<p className="mt-1 break-all font-mono text-[11px]">Pay to: {o.wallet}</p>}{o.payment_ref&&<a className="mt-1 block break-all text-[11px] text-primary underline" href={o.payment_ref.startsWith("http")?o.payment_ref:`https://tonviewer.com/transaction/${o.payment_ref}`} target="_blank" rel="noreferrer">Payment: {o.payment_ref}</a>}</div><span className={`rounded-full px-2 py-1 text-[10px] font-bold capitalize ${o.status==="accepted"?"bg-emerald-500/15 text-emerald-600":o.status==="paid"?"bg-blue-500/15 text-blue-600":o.status==="rejected"?"bg-rose-500/15 text-rose-600":"bg-amber-500/15 text-amber-600"}`}>{o.status}</span></div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={()=>{const txt=`TapStar Admin Withdrawal Request\nUsername: ${o.display_username}\nAmount: ${money(Number(o.amount),o.currency)}\nSection: ${appName[o.app_scope]}\nRequest ID: ${o.id}`;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(txt).then(()=>toast.success("Offer copied.")).catch(()=>toast.error("Could not copy offer."));else toast.error("Clipboard is unavailable.");}}>Copy offer</Button>
           {o.status==="pending"&&<><Button size="sm" variant="outline" disabled={edit.isPending} onClick={()=>edit.mutate({id:o.id,change:"username"})}>New username</Button><Button size="sm" variant="outline" disabled={edit.isPending} onClick={()=>edit.mutate({id:o.id,change:"amount"})}>New amount</Button></>}
-          {o.status==="accepted"&&<Button size="sm" disabled={edit.isPending} onClick={()=>edit.mutate({id:o.id,change:"paid"})}>Mark paid</Button>}
+          {o.status==="accepted"&&payingId!==o.id&&<Button size="sm" onClick={()=>{setPayingId(o.id);setRef("");}}>Mark paid</Button>}
+          {o.wallet&&<Button size="sm" variant="outline" onClick={()=>navigator.clipboard?.writeText(o.wallet).then(()=>toast.success("Wallet copied.")).catch(()=>toast.error("Could not copy wallet."))}>Copy wallet</Button>}
         </div>
+        {o.status==="accepted"&&payingId===o.id&&<div className="space-y-2 rounded-lg border border-border bg-background/50 p-2">
+          <label className="block text-xs font-semibold">TON transaction hash or Tonviewer link<input value={ref} onChange={e=>setRef(e.target.value.trim())} placeholder="Paste after you send the payment" className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs"/></label>
+          <div className="flex gap-2"><Button size="sm" disabled={edit.isPending||ref.length<10} onClick={()=>edit.mutate({id:o.id,change:"paid",payment_ref:ref})}>{edit.isPending?"Saving…":"Confirm paid"}</Button><Button size="sm" variant="ghost" onClick={()=>setPayingId(null)}>Cancel</Button></div>
+          <p className="text-[10px] text-muted-foreground">The player gets a bot message with this payment link.</p>
+        </div>}
       </article>)}
       {!offers.isPending&&!rows.length&&<p className="text-center text-xs text-muted-foreground">No generated offers yet.</p>}
     </div>
   </section>;
 }
 
-export function PlayerWithdrawalOffers({initData,app}:{initData:string;app:"main"|"arcade"|"casino"|"spin"}) {
+const TON_RE=/^[UEk0][Qf][A-Za-z0-9_-]{46}$|^-?[01]:[0-9a-fA-F]{64}$/;
+const walletKey:Record<string,string>={main:"main_wallet",arcade:"arcade_wallet",casino:"casino_wallet",spin:"spin_wallet"};
+
+export function PlayerWithdrawalOffers({initData,app,hideWhenEmpty=false}:{initData:string;app:"main"|"arcade"|"casino"|"spin";hideWhenEmpty?:boolean}) {
   const qc=useQueryClient();
+  const [accepting,setAccepting]=useState<string|null>(null);
+  const [wallet,setWallet]=useState(()=>{try{return localStorage.getItem(walletKey[app])??"";}catch{return "";}});
   const q=useQuery({queryKey:["player-withdrawal-offers",app,initData],queryFn:()=>getPlayerWithdrawalOffers({data:{initData,app_scope:app}}),enabled:!!initData,refetchInterval:15000});
   const respond=useMutation({
-    mutationFn:({id,response}:{id:string;response:"accepted"|"rejected"})=>respondToWithdrawalOffer({data:{initData,offer_id:id,response,app_scope:app}}),
-    onSuccess:()=>{toast.success("Your response has been recorded.");qc.invalidateQueries({queryKey:["player-withdrawal-offers",app,initData]});},
+    mutationFn:({id,response,wallet}:{id:string;response:"accepted"|"rejected";wallet?:string})=>respondToWithdrawalOffer({data:{initData,offer_id:id,response,app_scope:app,...(wallet?{wallet}:{})}}),
+    onSuccess:(_r,v)=>{toast.success(v.response==="accepted"?"Accepted. The admin has been told and will send your payment.":"Offer rejected.");if(v.wallet){try{localStorage.setItem(walletKey[app],v.wallet);}catch{}}setAccepting(null);qc.invalidateQueries({queryKey:["player-withdrawal-offers",app,initData]});},
     onError:(e:Error)=>toast.error(e.message),
   });
-  if(!initData)return <section className="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4 text-sm"><b>Admin withdrawal requests</b><p className="mt-1 text-xs text-muted-foreground">Open this wallet inside the Telegram app so your account can be verified.</p></section>;
-  if(q.isPending)return <section className="rounded-2xl border border-border bg-card p-4 text-sm"><b>Admin withdrawal requests</b><p className="mt-1 text-xs text-muted-foreground">Checking for offers…</p></section>;
+  if(!initData)return hideWhenEmpty?null:<section className="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4 text-sm"><b>Admin withdrawal requests</b><p className="mt-1 text-xs text-muted-foreground">Open this wallet inside the Telegram app so your account can be verified.</p></section>;
+  if(q.isPending)return hideWhenEmpty?null:<section className="rounded-2xl border border-border bg-card p-4 text-sm"><b>Admin withdrawal requests</b><p className="mt-1 text-xs text-muted-foreground">Checking for offers…</p></section>;
   if(q.isError)return <section className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><b>Could not load admin withdrawal requests</b><p className="mt-1 text-xs text-muted-foreground">{(q.error as Error).message}</p><Button className="mt-2" size="sm" variant="outline" onClick={()=>q.refetch()}>Try again</Button></section>;
   const offers=q.data?.offers??[];
-  return <section className="space-y-3 rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4">
+  if(!offers.length&&hideWhenEmpty)return null;
+  return <section className="space-y-3 rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4 text-left">
     <div><h3 className="font-bold">Admin withdrawal requests</h3><p className="text-xs text-muted-foreground">These offers are assigned to your Telegram account. Respond to each request separately.</p></div>
-    {!offers.length&&<p className="rounded-lg border border-border bg-card p-3 text-xs text-muted-foreground">No admin withdrawal offers were found for this Telegram account in this section. Check that the admin selected your exact Telegram account and the correct app section.</p>}
-    {offers.map((o:any)=><article key={o.id} className="rounded-xl border border-border bg-card p-3"><div className="flex items-start justify-between gap-2"><div><p className="text-xs text-muted-foreground">Username</p><b className="break-all">{o.display_username}</b><p className="mt-2 text-xs text-muted-foreground">Offered amount</p><b className="text-lg text-primary">{money(Number(o.amount),o.currency)}</b></div><span className="rounded-full bg-secondary px-2 py-1 text-[10px] capitalize">{o.status}</span></div>
-      {o.status==="pending"?<div className="mt-3 grid grid-cols-2 gap-2"><Button disabled={respond.isPending} onClick={()=>respond.mutate({id:o.id,response:"accepted"})}>Accept</Button><Button variant="destructive" disabled={respond.isPending} onClick={()=>respond.mutate({id:o.id,response:"rejected"})}>Reject</Button></div>:<p className="mt-2 text-xs text-muted-foreground">{o.status==="accepted"?"You accepted this offer. The admin will arrange payment and update the status after paying.":o.status==="paid"?"This offer has been marked paid.":"You rejected this offer."}</p>}
-    </article>)}
+    {!offers.length&&<p className="rounded-lg border border-border bg-card p-3 text-xs text-muted-foreground">No admin withdrawal offers were found for this Telegram account in this section.</p>}
+    {offers.map((o:any)=>{const needsWallet=o.currency==="TON";const valid=TON_RE.test(wallet.trim());const link=o.payment_ref?(o.payment_ref.startsWith("http")?o.payment_ref:`https://tonviewer.com/transaction/${o.payment_ref}`):"";return <article key={o.id} className="rounded-xl border border-border bg-card p-3"><div className="flex items-start justify-between gap-2"><div><p className="text-xs text-muted-foreground">Username</p><b className="break-all">{o.display_username}</b><p className="mt-2 text-xs text-muted-foreground">Offered amount</p><b className="text-lg text-primary">{money(Number(o.amount),o.currency)}</b></div><span className="rounded-full bg-secondary px-2 py-1 text-[10px] capitalize">{o.status}</span></div>
+      {o.status==="pending"?(accepting===o.id&&needsWallet?<div className="mt-3 space-y-2"><label className="block text-xs font-semibold">Your TON wallet address<input value={wallet} onChange={e=>setWallet(e.target.value.trim())} placeholder="UQ… or EQ…" className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs"/></label>{wallet&&!valid&&<p className="text-[11px] text-destructive">That doesn't look like a TON wallet address.</p>}<div className="grid grid-cols-2 gap-2"><Button disabled={respond.isPending||!valid} onClick={()=>respond.mutate({id:o.id,response:"accepted",wallet:wallet.trim()})}>{respond.isPending?"Sending…":"Confirm accept"}</Button><Button variant="outline" onClick={()=>setAccepting(null)}>Back</Button></div></div>
+        :<div className="mt-3 grid grid-cols-2 gap-2"><Button disabled={respond.isPending} onClick={()=>needsWallet?setAccepting(o.id):respond.mutate({id:o.id,response:"accepted"})}>Accept</Button><Button variant="destructive" disabled={respond.isPending} onClick={()=>respond.mutate({id:o.id,response:"rejected"})}>Reject</Button></div>)
+        :<p className="mt-2 text-xs text-muted-foreground">{o.status==="accepted"?"You accepted this offer. The admin will send the payment and you'll get a bot message when it's paid.":o.status==="paid"?"This offer has been paid.":"You rejected this offer."}{o.status==="paid"&&link&&<> <a className="text-primary underline" href={link} target="_blank" rel="noreferrer">View payment</a></>}</p>}
+    </article>;})}
   </section>;
 }

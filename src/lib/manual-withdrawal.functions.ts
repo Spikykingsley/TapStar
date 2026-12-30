@@ -22,6 +22,38 @@ async function verifiedPlayer(initData:string, app:"main"|"arcade"|"casino"|"spi
   return (await import("./spin-host.server")).requireUser(initData);
 }
 
+
+const sectionName: Record<string,string> = { main:"TapStar Main", arcade:"Pixel Rush Arcade", casino:"Lucky Verse Casino", spin:"Perfect Spin", all:"your wallet" };
+const tokenFor = (scope:string) => {
+  const name = scope==="spin" ? "SPIN_BOT_TOKEN" : scope==="arcade" ? "ARCADE_BOT_TOKEN" : scope==="casino" ? "CASINO_BOT_TOKEN" : "TELEGRAM_BOT_TOKEN";
+  return process.env[name]?.trim() || "";
+};
+const esc = (t:string) => t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const fmt = (n:number,c:string) => c==="TON" ? `${Number(n).toFixed(2)} TON` : `${Number(n).toLocaleString()} Stars`;
+
+async function sendWith(token:string, chat_id:number, text:string) {
+  if (!token) return false;
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ chat_id, text, parse_mode:"HTML", disable_web_page_preview:true }),
+    });
+    return r.ok;
+  } catch (e) { console.error("[offers] telegram send failed", e); return false; }
+}
+/** Messages a player from the bot of the offer's section, falling back to the main bot. */
+async function notifyOfferPlayer(telegram_id:number, scope:string, text:string) {
+  if (await sendWith(tokenFor(scope), telegram_id, text)) return true;
+  return scope!=="main" && sendWith(tokenFor("main"), telegram_id, text);
+}
+/** Messages every admin from the main bot. */
+async function notifyOfferAdmins(text:string) {
+  const { data } = await db.from("admins").select("telegram_id");
+  for (const a of (data ?? []) as any[]) await sendWith(tokenFor("main"), Number(a.telegram_id), text);
+}
+/** Runs a write with the newer columns, and again without them if the database has not been updated yet. */
+const missingColumn = (e:any) => !!e && /column|schema cache/i.test(String(e.message ?? "")) && /wallet|payment_ref/.test(String(e.message ?? ""));
+
 function makeAmount(min: number, max: number, currency: "TON" | "STARS") {
   const step = currency === "TON" ? 0.5 : 5;
   const lo = Math.ceil(min / step);
@@ -87,7 +119,18 @@ export const adminGenerateWithdrawalOffers = createServerFn({ method: "POST" })
     })));
     const { data: inserted, error } = await db.from("admin_withdrawal_offers").insert(rows).select("*");
     if (error) throw new Error(error.message);
-    return { batch_id, offers: inserted ?? [] };
+    const list = (inserted ?? []) as any[];
+    let notified = 0;
+    for (const telegram_id of data.telegram_ids) {
+      const mine = list.filter(o => Number(o.telegram_id) === telegram_id);
+      if (!mine.length) continue;
+      const lines = mine.map(o => `• <b>${esc(o.display_username)}</b> — ${fmt(Number(o.amount), o.currency)}`).join("\n");
+      const where = data.app_scope === "all" ? "any of your wallets" : `your ${sectionName[data.app_scope]} wallet`;
+      const ok = await notifyOfferPlayer(telegram_id, data.app_scope,
+        `💸 <b>New withdrawal offer${mine.length > 1 ? "s" : ""} for you</b>\n\n${lines}\n\nOpen the Wallet tab in ${where} to accept or reject ${mine.length > 1 ? "each one" : "it"}.`);
+      if (ok) notified++;
+    }
+    return { batch_id, offers: list, notified, players: data.telegram_ids.length };
   });
 
 export const adminListWithdrawalOffers = createServerFn({ method: "POST" })
@@ -101,7 +144,8 @@ export const adminListWithdrawalOffers = createServerFn({ method: "POST" })
 
 export const adminEditWithdrawalOffer = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({
-    initData:z.string(), id:z.string().uuid(), change:z.enum(["username","amount","paid"]), amount:z.number().positive().max(100000000).optional()
+    initData:z.string(), id:z.string().uuid(), change:z.enum(["username","amount","paid"]), amount:z.number().positive().max(100000000).optional(),
+    payment_ref:z.string().trim().max(200).optional()
   }).parse(d))
   .handler(async ({ data }) => {
     await requireAdmin(data.initData);
@@ -115,31 +159,63 @@ export const adminEditWithdrawalOffer = createServerFn({ method: "POST" })
       patch.amount=makeAmount(Number(current.min_amount??1),Number(current.max_amount??1),current.currency);
     }
     if (!patch || !Object.keys(patch).length) throw new Error("Enter a valid amount.");
-    let q=db.from("admin_withdrawal_offers").update(patch).eq("id",data.id);
-    q=data.change==="paid" ? q.eq("status","accepted") : q.eq("status","pending");
-    const {data:row,error}=await q.select("*").maybeSingle();
+    if (data.change==="paid") {
+      if (!data.payment_ref) throw new Error("Enter the TON transaction hash or Tonviewer link for this payment.");
+      patch.payment_ref = data.payment_ref;
+    }
+    const run = (body:Record<string,unknown>) => {
+      let q=db.from("admin_withdrawal_offers").update(body).eq("id",data.id);
+      q=data.change==="paid" ? q.eq("status","accepted") : q.eq("status","pending");
+      return q.select("*").maybeSingle();
+    };
+    let {data:row,error}=await run(patch);
+    let refSaved = data.change==="paid";
+    if (missingColumn(error)) { const { payment_ref: _r, ...rest } = patch; refSaved = false; ({data:row,error}=await run(rest)); }
     if(error) throw new Error(error.message);
     if(!row) throw new Error(data.change==="paid" ? "Only accepted offers can be marked paid." : "This offer is no longer pending and cannot be regenerated.");
-    return {offer:row};
+    if (data.change==="paid") {
+      const ref = data.payment_ref!;
+      const link = ref.startsWith("http") ? ref : `https://tonviewer.com/transaction/${ref}`;
+      await notifyOfferPlayer(Number(row.telegram_id), row.app_scope,
+        `✅ <b>Your withdrawal has been paid</b>\n\n${fmt(Number(row.amount), row.currency)} (${esc(row.display_username)}) was sent.\n<a href="${esc(link)}">View the payment</a>`);
+    }
+    return {offer:row, refSaved};
   });
 
 export const getPlayerWithdrawalOffers = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({initData:z.string().min(1), app_scope:z.enum(["main","arcade","casino","spin"])}).parse(d))
   .handler(async ({data}) => {
     const user=await verifiedPlayer(data.initData,data.app_scope);
-    const {data:offers,error}=await db.from("admin_withdrawal_offers").select("id,app_scope,display_username,amount,currency,status,created_at,responded_at,paid_at")
+    const cols="id,app_scope,display_username,amount,currency,status,created_at,responded_at,paid_at";
+    const list=(c:string)=>db.from("admin_withdrawal_offers").select(c)
       .eq("telegram_id",user.id).in("app_scope",[data.app_scope,"all"]).order("created_at",{ascending:false}).limit(100);
+    let {data:offers,error}=await list(cols+",wallet,payment_ref");
+    if(missingColumn(error)) ({data:offers,error}=await list(cols));
     if(error) throw new Error(error.message);
     return {offers:offers??[]};
   });
 
 export const respondToWithdrawalOffer = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({initData:z.string().min(1),offer_id:z.string().uuid(),response:z.enum(["accepted","rejected"]),app_scope:z.enum(["main","arcade","casino","spin"])}).parse(d))
+  .inputValidator((d: unknown) => z.object({initData:z.string().min(1),offer_id:z.string().uuid(),response:z.enum(["accepted","rejected"]),app_scope:z.enum(["main","arcade","casino","spin"]),wallet:z.string().trim().max(120).optional()}).parse(d))
   .handler(async ({data}) => {
     const user=await verifiedPlayer(data.initData,data.app_scope);
-    const {data:offer,error}=await db.from("admin_withdrawal_offers").update({status:data.response,responded_at:new Date().toISOString()})
-      .eq("id",data.offer_id).eq("telegram_id",user.id).in("app_scope",[data.app_scope,"all"]).eq("status","pending").select("id,status").maybeSingle();
+    const {data:current,error:readError}=await db.from("admin_withdrawal_offers").select("id,currency")
+      .eq("id",data.offer_id).eq("telegram_id",user.id).in("app_scope",[data.app_scope,"all"]).eq("status","pending").maybeSingle();
+    if(readError) throw new Error(readError.message);
+    if(!current) throw new Error("This offer has already been answered or is not assigned to this account.");
+    const wallet = data.wallet?.trim() || "";
+    if (data.response==="accepted" && current.currency==="TON" && !/^(?:[UEk0][Qf][A-Za-z0-9_-]{46}|-?\d:[a-fA-F0-9]{64})$/.test(wallet))
+      throw new Error("Enter a valid TON wallet address so the admin knows where to send the payment.");
+    const base:Record<string,unknown>={status:data.response,responded_at:new Date().toISOString()};
+    const run=(body:Record<string,unknown>)=>db.from("admin_withdrawal_offers").update(body)
+      .eq("id",data.offer_id).eq("telegram_id",user.id).eq("status","pending").select("id,status,display_username,amount,currency,app_scope").maybeSingle();
+    let {data:offer,error}=await run(wallet&&data.response==="accepted"?{...base,wallet}:base);
+    if(missingColumn(error)) ({data:offer,error}=await run(base));
     if(error) throw new Error(error.message);
     if(!offer) throw new Error("This offer has already been answered or is not assigned to this account.");
+    const who = user.username ? `@${esc(String(user.username))}` : esc(String((user as any).first_name ?? "Player"));
+    await notifyOfferAdmins(data.response==="accepted"
+      ? `🟢 <b>Withdrawal offer accepted</b>\n\nPlayer: ${who} (<code>${user.id}</code>)\nSection: ${esc(sectionName[data.app_scope])}\nUsername: <b>${esc(offer.display_username)}</b>\nAmount: <b>${fmt(Number(offer.amount),offer.currency)}</b>${wallet?`\nWallet: <code>${esc(wallet)}</code>`:""}\n\nPay it, then press Mark paid in Admin → Payouts and paste the transaction hash.`
+      : `🔴 <b>Withdrawal offer rejected</b>\n\nPlayer: ${who} (<code>${user.id}</code>)\nUsername: ${esc(offer.display_username)} — ${fmt(Number(offer.amount),offer.currency)}`);
     return {offer};
   });
