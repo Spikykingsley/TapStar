@@ -37,7 +37,7 @@ export const getCasinoHome = createServerFn({ method: "POST" })
     }
     let ticker: import("./casino.server").CasinoTickerItem[] = [];
     try {
-      ticker = await s.casinoWithdrawTicker(20);
+      ticker = await s.casinoWithdrawTicker(500);
     } catch {
       ticker = [];
     }
@@ -100,7 +100,7 @@ export const getCasinoHome = createServerFn({ method: "POST" })
 export const getCasinoTicker = createServerFn({ method: "POST" }).handler(async () => {
   const { casinoWithdrawTicker } = await import("./casino.server");
   try {
-    return await casinoWithdrawTicker(20);
+    return await casinoWithdrawTicker(500);
   } catch {
     return [];
   }
