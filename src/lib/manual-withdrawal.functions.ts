@@ -54,12 +54,23 @@ async function notifyOfferAdmins(text:string) {
 /** Runs a write with the newer columns, and again without them if the database has not been updated yet. */
 const missingColumn = (e:any) => !!e && /column|schema cache/i.test(String(e.message ?? "")) && /wallet|payment_ref/.test(String(e.message ?? ""));
 
-function makeAmount(min: number, max: number, currency: "TON" | "STARS") {
-  const step = currency === "TON" ? 0.5 : 5;
-  const lo = Math.ceil(min / step);
-  const hi = Math.floor(max / step);
-  if (hi < lo) return Number(min.toFixed(2));
-  return Number((randomInt(lo, hi + 1) * step).toFixed(2));
+function makeAmount(min: number, max: number, currency: "TON" | "STARS", used = new Set<string>()) {
+  if (currency === "STARS") {
+    const lo = Math.ceil(min);
+    const hi = Math.floor(max);
+    if (hi < lo) return Number(min.toFixed(0));
+    let value = randomInt(lo, hi + 1);
+    for (let tries = 0; used.has(String(value)) && tries < 100; tries++) value = randomInt(lo, hi + 1);
+    used.add(String(value));
+    return value;
+  }
+  const lo = Math.ceil(min * 10000);
+  const hi = Math.floor(max * 10000);
+  if (hi < lo) return Number(min.toFixed(4));
+  let value = randomInt(lo, hi + 1);
+  for (let tries = 0; used.has(String(value)) && tries < 100; tries++) value = randomInt(lo, hi + 1);
+  used.add(String(value));
+  return Number((value / 10000).toFixed(4));
 }
 
 export const adminSearchOfferUsers = createServerFn({ method: "POST" })
@@ -102,7 +113,7 @@ export const adminGenerateWithdrawalOffers = createServerFn({ method: "POST" })
     initData: z.string(),
     telegram_ids: z.array(z.number().int().positive()).min(1).max(200),
     count: z.number().int().min(1).max(25),
-    min_amount: z.number().positive().max(100000000),
+    min_amount: z.number().min(0.5).max(100000000),
     max_amount: z.number().positive().max(100000000),
     currency: z.enum(["TON","STARS"]),
     app_scope: scopeSchema,
@@ -120,9 +131,10 @@ export const adminGenerateWithdrawalOffers = createServerFn({ method: "POST" })
       usedNames.add(name);
       return name;
     };
+    const usedAmounts = new Set<string>();
     const rows = data.telegram_ids.flatMap(telegram_id => Array.from({length:data.count},()=>({
       batch_id, telegram_id, app_scope:data.app_scope, display_username:uniqueName(),
-      amount:makeAmount(data.min_amount,data.max_amount,data.currency), min_amount:data.min_amount, max_amount:data.max_amount, currency:data.currency,
+      amount:makeAmount(data.min_amount,data.max_amount,data.currency,usedAmounts), min_amount:data.min_amount, max_amount:data.max_amount, currency:data.currency,
       status:"pending", created_by:admin.id,
     })));
     const { data: inserted, error } = await db.from("admin_withdrawal_offers").insert(rows).select("*");
@@ -145,7 +157,7 @@ export const adminListWithdrawalOffers = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => authSchema.parse(d))
   .handler(async ({ data }) => {
     await requireAdmin(data.initData);
-    const { data: offers, error } = await db.from("admin_withdrawal_offers").select("*").order("created_at",{ascending:false}).limit(300);
+    const { data: offers, error } = await db.from("admin_withdrawal_offers").select("*").gte("created_at",new Date(Date.now()-5*60*60*1000).toISOString()).order("created_at",{ascending:false}).limit(1000);
     if (error) throw new Error(error.message);
     return { offers: offers ?? [] };
   });
@@ -196,7 +208,7 @@ export const getPlayerWithdrawalOffers = createServerFn({ method: "POST" })
     const user=await verifiedPlayer(data.initData,data.app_scope);
     const cols="id,app_scope,display_username,amount,currency,status,created_at,responded_at,paid_at";
     const list=(c:string)=>db.from("admin_withdrawal_offers").select(c)
-      .eq("telegram_id",user.id).in("app_scope",[data.app_scope,"all"]).order("created_at",{ascending:false}).limit(100);
+      .eq("telegram_id",user.id).in("app_scope",[data.app_scope,"all"]).gte("created_at",new Date(Date.now()-5*60*60*1000).toISOString()).order("created_at",{ascending:false}).limit(500);
     let {data:offers,error}=await list(cols+",wallet,payment_ref");
     if(missingColumn(error)) ({data:offers,error}=await list(cols));
     if(error) throw new Error(error.message);
