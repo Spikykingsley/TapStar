@@ -126,7 +126,7 @@ export const adminEditWithdrawalOffer = createServerFn({ method: "POST" })
 export const getPlayerWithdrawalOffers = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({initData:z.string().min(1), app_scope:z.enum(["main","arcade","casino","spin"])}).parse(d))
   .handler(async ({data}) => {
-    const user=verifyInitData(data.initData).user;
+    const user=await verifiedPlayer(data.initData,data.app_scope);
     const {data:offers,error}=await db.from("admin_withdrawal_offers").select("id,app_scope,display_username,amount,currency,status,created_at,responded_at,paid_at")
       .eq("telegram_id",user.id).in("app_scope",[data.app_scope,"all"]).order("created_at",{ascending:false}).limit(100);
     if(error) throw new Error(error.message);
@@ -136,9 +136,9 @@ export const getPlayerWithdrawalOffers = createServerFn({ method: "POST" })
 export const respondToWithdrawalOffer = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({initData:z.string().min(1),offer_id:z.string().uuid(),response:z.enum(["accepted","rejected"]),app_scope:z.enum(["main","arcade","casino","spin"])}).parse(d))
   .handler(async ({data}) => {
-    const user=verifyInitData(data.initData).user;
+    const user=await verifiedPlayer(data.initData,data.app_scope);
     const {data:offer,error}=await db.from("admin_withdrawal_offers").update({status:data.response,responded_at:new Date().toISOString()})
-      .eq("id",data.offer_id).eq("telegram_id",user.id).eq("status","pending").select("id,status").maybeSingle();
+      .eq("id",data.offer_id).eq("telegram_id",user.id).in("app_scope",[data.app_scope,"all"]).eq("status","pending").select("id,status").maybeSingle();
     if(error) throw new Error(error.message);
     if(!offer) throw new Error("This offer has already been answered or is not assigned to this account.");
     return {offer};
