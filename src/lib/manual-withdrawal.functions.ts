@@ -15,6 +15,13 @@ function makeUsername() {
   const b = family[randomInt(family.length)]!.normalize("NFKD").replace(/[^a-zA-Z]/g,"");
   return (a + b + String(randomInt(1000, 10000))).toLowerCase();
 }
+async function verifiedPlayer(initData:string, app:"main"|"arcade"|"casino"|"spin") {
+  if(app==="main") return verifyInitData(initData).user;
+  if(app==="arcade") return (await import("./arcade-host.server")).requireUser(initData);
+  if(app==="casino") return (await import("./casino-host.server")).requireUser(initData);
+  return (await import("./spin-host.server")).requireUser(initData);
+}
+
 function makeAmount(min: number, max: number, currency: "TON" | "STARS") {
   const step = currency === "TON" ? 0.5 : 5;
   const lo = Math.ceil(min / step);
@@ -67,7 +74,7 @@ export const adminGenerateWithdrawalOffers = createServerFn({ method: "POST" })
     max_amount: z.number().positive().max(100000000),
     currency: z.enum(["TON","STARS"]),
     app_scope: scopeSchema,
-  }).refine(x=>x.max_amount>=x.min_amount,{message:"Maximum amount must be at least the minimum."}).parse(d))
+  }).refine(x=>x.max_amount>=x.min_amount,{message:"Maximum amount must be at least the minimum."}).refine(x=>x.currency!=="STARS"||x.app_scope==="main",{message:"Stars offers are only supported on TapStar Main."}).parse(d))
   .handler(async ({ data }) => {
     const admin = await requireAdmin(data.initData);
     const batch_id = randomUUID();
@@ -127,7 +134,7 @@ export const getPlayerWithdrawalOffers = createServerFn({ method: "POST" })
   });
 
 export const respondToWithdrawalOffer = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({initData:z.string().min(1),offer_id:z.string().uuid(),response:z.enum(["accepted","rejected"])}).parse(d))
+  .inputValidator((d: unknown) => z.object({initData:z.string().min(1),offer_id:z.string().uuid(),response:z.enum(["accepted","rejected"]),app_scope:z.enum(["main","arcade","casino","spin"])}).parse(d))
   .handler(async ({data}) => {
     const user=verifyInitData(data.initData).user;
     const {data:offer,error}=await db.from("admin_withdrawal_offers").update({status:data.response,responded_at:new Date().toISOString()})
