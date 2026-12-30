@@ -11,6 +11,7 @@ import { Header } from "@/components/Header";
 import { BottomNav } from "@/components/BottomNav";
 import { formatNumber } from "@/lib/utils";
 import { PayoutProofs } from "@/components/PayoutProofs";
+import { PlayerWithdrawalOffers } from "@/components/ManualWithdrawalOffers";
 
 const TonWallet = lazy(() => import("@/components/TonWallet"));
 
@@ -107,6 +108,7 @@ function WalletPage() {
         photoUrl={profile.photo_url}
       />
       <main className="flex-1 px-4 pb-28 pt-4 space-y-4">
+        <PlayerWithdrawalOffers initData={tg.initData} app="main" />
         <div className="rounded-2xl bg-gradient-to-br from-primary/25 via-accent/15 to-transparent p-5 text-center ring-1 ring-white/10">
           <Star className="h-10 w-10 mx-auto text-primary fill-primary/40" />
           <div className="text-xs uppercase tracking-widest text-muted-foreground mt-2">
