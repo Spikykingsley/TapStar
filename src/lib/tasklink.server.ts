@@ -41,7 +41,7 @@ async function db(
   const res = await fetch(`${url}/rest/v1/${path.replace(/^\//, "")}`, {
     method: init.method ?? "GET",
     headers,
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
   });
   const text = await res.text();
   if (!res.ok) {

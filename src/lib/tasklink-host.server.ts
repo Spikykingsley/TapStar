@@ -77,10 +77,10 @@ export const host = {
     if (goal === "spin.plays") return spacePlays("spin", tg);
     if (goal === "casino.plays") return spacePlays("casino", tg);
     if (goal === "arcade.plays") return spacePlays("arcade", tg);
-    const best = /^arcade\.best\.([a-z0-9]+)$/.exec(goal);
-    if (best && ARCADE_GAMES[best[1]]) {
+    const game = /^arcade\.best\.([a-z0-9]+)$/.exec(goal)?.[1];
+    if (game && ARCADE_GAMES[game]) {
       const rows = (await db(
-        `arcade_scores?tg_id=eq.${tg}&game=eq.${best[1]}&select=best&order=best.desc&limit=1`,
+        `arcade_scores?tg_id=eq.${tg}&game=eq.${game}&select=best&order=best.desc&limit=1`,
       )) as Array<{ best: number }> | null;
       return rows?.[0] ? Number(rows[0].best) || 0 : null;
     }

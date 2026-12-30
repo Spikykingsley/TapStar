@@ -114,7 +114,7 @@ export function normalizeTaskLinkConfig(raw: unknown, spaces: string[]): TaskLin
     if (!id || seen.has(id)) continue;
     seen.add(id);
     const app = cleanId((t as any).app) || "self";
-    const space = spaces.includes(String((t as any).space)) ? String((t as any).space) : spaces[0];
+    const space = spaces.includes(String((t as any).space)) ? String((t as any).space) : (spaces[0] ?? "main");
     tasks.push({
       id,
       space,
