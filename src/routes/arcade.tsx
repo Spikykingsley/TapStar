@@ -1422,7 +1422,7 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon, unit }: { initial: Tic
     <div className="-mx-4 mb-4 px-4 py-2" aria-label="Recent withdrawals" aria-live="polite">
       <div className="overflow-hidden rounded-xl border border-cyan-300/40 bg-gradient-to-r from-[#090b24] via-[#171044] to-[#090b24] shadow-[0_0_18px_rgba(34,211,238,.12)] px-3 py-3">
         <div className="mb-1 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[.2em] text-cyan-200">
-          ▣ {isArcade ? "Arcade payout alert" : "Casino payout reveal"}
+          ▣ Arcade payout alert
         </div>
         <div key={active.key} className="min-h-5 text-xs font-semibold text-white arcade-proof-slide">
           {active.text}
