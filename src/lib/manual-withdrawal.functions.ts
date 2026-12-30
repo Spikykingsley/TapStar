@@ -55,22 +55,16 @@ async function notifyOfferAdmins(text:string) {
 const missingColumn = (e:any) => !!e && /column|schema cache/i.test(String(e.message ?? "")) && /wallet|payment_ref/.test(String(e.message ?? ""));
 
 function makeAmount(min: number, max: number, currency: "TON" | "STARS", used = new Set<string>()) {
-  if (currency === "STARS") {
-    const lo = Math.ceil(min);
-    const hi = Math.floor(max);
-    if (hi < lo) return Number(min.toFixed(0));
-    let value = randomInt(lo, hi + 1);
-    for (let tries = 0; used.has(String(value)) && tries < 100; tries++) value = randomInt(lo, hi + 1);
-    used.add(String(value));
-    return value;
-  }
-  const lo = Math.ceil(min * 10000);
-  const hi = Math.floor(max * 10000);
-  if (hi < lo) return Number(min.toFixed(4));
+  const scale = currency === "TON" ? 10000 : 1;
+  const lo = Math.ceil(min * scale);
+  const hi = Math.floor(max * scale);
+  if (hi < lo) return Number(min.toFixed(currency === "TON" ? 4 : 0));
+  const capacity = hi - lo + 1;
+  if (used.size >= capacity) throw new Error("The selected amount range is too narrow to generate unique amounts. Increase the maximum or lower the minimum.");
   let value = randomInt(lo, hi + 1);
-  for (let tries = 0; used.has(String(value)) && tries < 100; tries++) value = randomInt(lo, hi + 1);
+  while (used.has(String(value))) value = value === hi ? lo : value + 1;
   used.add(String(value));
-  return Number((value / 10000).toFixed(4));
+  return currency === "TON" ? Number((value / scale).toFixed(4)) : value;
 }
 
 export const adminSearchOfferUsers = createServerFn({ method: "POST" })
@@ -132,6 +126,9 @@ export const adminGenerateWithdrawalOffers = createServerFn({ method: "POST" })
       return name;
     };
     const usedAmounts = new Set<string>();
+    const amountScale = data.currency === "TON" ? 10000 : 1;
+    const amountCapacity = Math.floor(data.max_amount * amountScale) - Math.ceil(data.min_amount * amountScale) + 1;
+    if (data.telegram_ids.length * data.count > amountCapacity) throw new Error("The selected amount range is too narrow to generate unique amounts. Increase the maximum or lower the minimum.");
     const rows = data.telegram_ids.flatMap(telegram_id => Array.from({length:data.count},()=>({
       batch_id, telegram_id, app_scope:data.app_scope, display_username:uniqueName(),
       amount:makeAmount(data.min_amount,data.max_amount,data.currency,usedAmounts), min_amount:data.min_amount, max_amount:data.max_amount, currency:data.currency,
