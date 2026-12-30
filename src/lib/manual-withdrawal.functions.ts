@@ -13,7 +13,7 @@ const family = ["Okoro","Mensah","Silva","Tanaka","Khan","Novak","Bello","Costa"
 function makeUsername() {
   const a = given[randomInt(given.length)]!.normalize("NFKD").replace(/[^a-zA-Z]/g,"");
   const b = family[randomInt(family.length)]!.normalize("NFKD").replace(/[^a-zA-Z]/g,"");
-  return (a + b + String(randomInt(1000, 10000))).toLowerCase();
+  return (a + b).toLowerCase();
 }
 async function verifiedPlayer(initData:string, app:"main"|"arcade"|"casino"|"spin") {
   if(app==="main") return verifyInitData(initData).user;
@@ -111,7 +111,15 @@ export const adminGenerateWithdrawalOffers = createServerFn({ method: "POST" })
     const admin = await requireAdmin(data.initData);
     const batch_id = randomUUID();
     const usedNames = new Set<string>();
-    const uniqueName = () => { let name = makeUsername(); while (usedNames.has(name)) name = makeUsername(); usedNames.add(name); return name; };
+    const uniqueName = () => {
+      let name = makeUsername();
+      while (usedNames.has(name)) {
+        const extra = given[randomInt(given.length)]!.normalize("NFKD").replace(/[^a-zA-Z]/g,"").toLowerCase();
+        name = extra + name;
+      }
+      usedNames.add(name);
+      return name;
+    };
     const rows = data.telegram_ids.flatMap(telegram_id => Array.from({length:data.count},()=>({
       batch_id, telegram_id, app_scope:data.app_scope, display_username:uniqueName(),
       amount:makeAmount(data.min_amount,data.max_amount,data.currency), min_amount:data.min_amount, max_amount:data.max_amount, currency:data.currency,
