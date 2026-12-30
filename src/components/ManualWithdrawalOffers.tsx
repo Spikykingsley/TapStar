@@ -70,9 +70,9 @@ export function AdminWithdrawalOffers({initData}:{initData:string}) {
           {o.wallet&&<Button size="sm" variant="outline" onClick={()=>navigator.clipboard?.writeText(o.wallet).then(()=>toast.success("Wallet copied.")).catch(()=>toast.error("Could not copy wallet."))}>Copy wallet</Button>}
         </div>
         {o.status==="accepted"&&payingId===o.id&&<div className="space-y-2 rounded-lg border border-border bg-background/50 p-2">
-          <label className="block text-xs font-semibold">TON transaction hash or Tonviewer link<input value={ref} onChange={e=>setRef(e.target.value.trim())} placeholder="Paste after you send the payment" className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs"/></label>
-          <div className="flex gap-2"><Button size="sm" disabled={edit.isPending||ref.length<10} onClick={()=>edit.mutate({id:o.id,change:"paid",payment_ref:ref})}>{edit.isPending?"Saving…":"Confirm paid"}</Button><Button size="sm" variant="ghost" onClick={()=>setPayingId(null)}>Cancel</Button></div>
-          <p className="text-[10px] text-muted-foreground">The player gets a bot message with this payment link.</p>
+          <label className="block text-xs font-semibold">TON transaction hash or Tonviewer link (optional)<input value={ref} onChange={e=>setRef(e.target.value.trim())} placeholder="Optional — paste payment hash or link" className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 font-mono text-xs"/></label>
+          <div className="flex gap-2"><Button size="sm" disabled={edit.isPending} onClick={()=>edit.mutate({id:o.id,change:"paid",...(ref?{payment_ref:ref}:{})})}>{edit.isPending?"Saving…":"Confirm paid"}</Button><Button size="sm" variant="ghost" onClick={()=>setPayingId(null)}>Cancel</Button></div>
+          <p className="text-[10px] text-muted-foreground">You can confirm payment without a hash, or add one so the player can view the transaction.</p>
         </div>}
       </article>)}
       {!offers.isPending&&!rows.length&&<p className="text-center text-xs text-muted-foreground">No generated offers yet.</p>}
