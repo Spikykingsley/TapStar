@@ -95,7 +95,13 @@ export const adminEditWithdrawalOffer = createServerFn({ method: "POST" })
     const patch:any = data.change==="username" ? {display_username:makeUsername()} :
       data.change==="amount" ? (data.amount ? {amount:data.amount} : null) :
       {status:"paid",paid_at:new Date().toISOString()};
-    if (data.change==="amount" && !data.amount) {\n      const {data:current,error:readError}=await db.from("admin_withdrawal_offers").select("min_amount,max_amount,currency").eq("id",data.id).eq("status","pending").maybeSingle();\n      if(readError) throw new Error(readError.message);\n      if(!current) throw new Error("This offer is no longer pending.");\n      patch.amount=makeAmount(Number(current.min_amount??1),Number(current.max_amount??1),current.currency);\n    }\n    if (!patch || !Object.keys(patch).length) throw new Error("Enter a valid amount.");
+    if (data.change==="amount" && !data.amount) {
+      const {data:current,error:readError}=await db.from("admin_withdrawal_offers").select("min_amount,max_amount,currency").eq("id",data.id).eq("status","pending").maybeSingle();
+      if(readError) throw new Error(readError.message);
+      if(!current) throw new Error("This offer is no longer pending.");
+      patch.amount=makeAmount(Number(current.min_amount??1),Number(current.max_amount??1),current.currency);
+    }
+    if (!patch || !Object.keys(patch).length) throw new Error("Enter a valid amount.");
     let q=db.from("admin_withdrawal_offers").update(patch).eq("id",data.id);
     q=data.change==="paid" ? q.eq("status","accepted") : q.eq("status","pending");
     const {data:row,error}=await q.select("*").maybeSingle();
