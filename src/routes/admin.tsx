@@ -2016,7 +2016,8 @@ function PayoutsPanel({ initData }: { initData: string }) {
     return <Card className="text-center text-sm text-muted-foreground">Loading…</Card>;
   if (q.isError) return <ErrorBox message={(q.error as Error).message} retry={() => q.refetch()} />;
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
+      <AdminWithdrawalOffers initData={initData} />
       {(q.data?.withdrawals ?? []).map((w: any) => (
         <Card key={w.id}>
           <div className="flex items-start justify-between">
