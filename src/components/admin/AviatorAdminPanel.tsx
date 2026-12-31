@@ -880,6 +880,9 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
           <Row label="Moving withdrawal ticker" hint="Show recent withdrawal requests scrolling across the top of the Aviator app. Names are masked; transaction hashes are never shown in this ticker.">
             <Switch checked={cfg.proofs.showTicker} onCheckedChange={(showTicker) => patch({ proofs: { ...cfg.proofs, showTicker } })} />
           </Row>
+          <Row label="Top winners board" hint="Show or hide the Top wins tab and winners list on the player flight screen.">
+            <Switch checked={cfg.topWinsEnabled} onCheckedChange={(topWinsEnabled) => patch({ topWinsEnabled })} />
+          </Row>
           <Row label="Coin name in the ticker" hint="Off: the ticker shows amounts only. On: it adds the name you type below after each amount (for example MUT).">
             <Switch checked={cfg.proofs.tickerUnitOn} onCheckedChange={(tickerUnitOn) => patch({ proofs: { ...cfg.proofs, tickerUnitOn } })} />
           </Row>
