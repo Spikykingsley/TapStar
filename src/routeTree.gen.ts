@@ -15,6 +15,7 @@ import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as SpinRouteImport } from './routes/spin'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as PreviewRouteImport } from './routes/preview'
+import { Route as PredictorRouteImport } from './routes/predictor'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as GamesRouteImport } from './routes/games'
 import { Route as FriendsRouteImport } from './routes/friends'
@@ -55,6 +56,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const PreviewRoute = PreviewRouteImport.update({
   id: '/preview',
   path: '/preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PredictorRoute = PredictorRouteImport.update({
+  id: '/predictor',
+  path: '/predictor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LeaderboardRoute = LeaderboardRouteImport.update({
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/friends': typeof FriendsRoute
   '/games': typeof GamesRoute
   '/leaderboard': typeof LeaderboardRoute
+  '/predictor': typeof PredictorRoute
   '/preview': typeof PreviewRoute
   '/privacy': typeof PrivacyRoute
   '/spin': typeof SpinRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByTo {
   '/friends': typeof FriendsRoute
   '/games': typeof GamesRoute
   '/leaderboard': typeof LeaderboardRoute
+  '/predictor': typeof PredictorRoute
   '/preview': typeof PreviewRoute
   '/privacy': typeof PrivacyRoute
   '/spin': typeof SpinRoute
@@ -163,6 +171,7 @@ export interface FileRoutesById {
   '/friends': typeof FriendsRoute
   '/games': typeof GamesRoute
   '/leaderboard': typeof LeaderboardRoute
+  '/predictor': typeof PredictorRoute
   '/preview': typeof PreviewRoute
   '/privacy': typeof PrivacyRoute
   '/spin': typeof SpinRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
     | '/friends'
     | '/games'
     | '/leaderboard'
+    | '/predictor'
     | '/preview'
     | '/privacy'
     | '/spin'
@@ -203,6 +213,7 @@ export interface FileRouteTypes {
     | '/friends'
     | '/games'
     | '/leaderboard'
+    | '/predictor'
     | '/preview'
     | '/privacy'
     | '/spin'
@@ -222,6 +233,7 @@ export interface FileRouteTypes {
     | '/friends'
     | '/games'
     | '/leaderboard'
+    | '/predictor'
     | '/preview'
     | '/privacy'
     | '/spin'
@@ -242,6 +254,7 @@ export interface RootRouteChildren {
   FriendsRoute: typeof FriendsRoute
   GamesRoute: typeof GamesRoute
   LeaderboardRoute: typeof LeaderboardRoute
+  PredictorRoute: typeof PredictorRoute
   PreviewRoute: typeof PreviewRoute
   PrivacyRoute: typeof PrivacyRoute
   SpinRoute: typeof SpinRoute
@@ -293,6 +306,13 @@ declare module '@tanstack/react-router' {
       path: '/preview'
       fullPath: '/preview'
       preLoaderRoute: typeof PreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/predictor': {
+      id: '/predictor'
+      path: '/predictor'
+      fullPath: '/predictor'
+      preLoaderRoute: typeof PredictorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/leaderboard': {
@@ -386,6 +406,7 @@ const rootRouteChildren: RootRouteChildren = {
   FriendsRoute: FriendsRoute,
   GamesRoute: GamesRoute,
   LeaderboardRoute: LeaderboardRoute,
+  PredictorRoute: PredictorRoute,
   PreviewRoute: PreviewRoute,
   PrivacyRoute: PrivacyRoute,
   SpinRoute: SpinRoute,

@@ -1442,6 +1442,57 @@ function freshRound(cfg: AviatorConfig) {
   return { seed, hash, crash: crashFromHex(hmac, cfg.flight.payoutPct, cfg.flight.maxMultiplier) };
 }
 
+/** How many rounds are made ahead of time, so the Predictor can show them. */
+const PREDICT_QUEUE = 10;
+
+/** Tops the round queue up to PREDICT_QUEUE. Extra rows from two players at once are harmless. */
+async function fillRoundQueue(cfg: AviatorConfig, have: number) {
+  const need = PREDICT_QUEUE - have;
+  if (need <= 0) return;
+  const rows = Array.from({ length: need }, () => freshRound(cfg));
+  await sb("aviator_round_queue", { method: "POST", prefer: "return=minimal", body: rows });
+}
+
+export interface AviatorPrediction {
+  /** Round number, as players see it. */
+  id: number;
+  crash: number;
+  hash: string;
+}
+export interface AviatorPredictorView {
+  now: number;
+  current: (AviatorPrediction & { flyAt: number; crashAt: number; crashed: boolean }) | null;
+  next: AviatorPrediction[];
+  history: Array<{ id: number; crash: number }>;
+}
+
+/** Admin only: the round now and the stop points of the next rounds, in the order they will be played. */
+export async function aviatorPredictor(count: number): Promise<AviatorPredictorView> {
+  return guard(async () => {
+    const { aviator: cfg } = await aviatorConfig();
+    let queue = ((await sb(`aviator_round_queue?select=id,crash,hash&order=id.asc&limit=${PREDICT_QUEUE}`)) ?? []) as Array<{ id: number; crash: number | string; hash: string }>;
+    if (queue.length < PREDICT_QUEUE) {
+      await fillRoundQueue(cfg, queue.length);
+      queue = ((await sb(`aviator_round_queue?select=id,crash,hash&order=id.asc&limit=${PREDICT_QUEUE}`)) ?? []) as typeof queue;
+    }
+    const rounds = ((await sb("aviator_rounds?select=id,crash,hash,fly_at,crash_at&order=id.desc&limit=11")) ?? []) as Array<{
+      id: number; crash: number | string; hash: string; fly_at: string; crash_at: string;
+    }>;
+    const now = Date.now();
+    const cur = rounds[0];
+    const curCrashAt = cur ? Date.parse(cur.crash_at) : 0;
+    const base = cur ? Number(cur.id) : 0;
+    return {
+      now,
+      current: cur
+        ? { id: base, crash: Number(cur.crash), hash: cur.hash, flyAt: Date.parse(cur.fly_at), crashAt: curCrashAt, crashed: now >= curCrashAt }
+        : null,
+      next: queue.slice(0, count).map((q, i) => ({ id: base + i + 1, crash: Number(q.crash), hash: q.hash })),
+      history: rounds.filter((r) => Date.parse(r.crash_at) <= now).slice(0, 10).map((r) => ({ id: Number(r.id), crash: Number(r.crash) })),
+    };
+  });
+}
+
 /** The current round, the last crash points, everyone's bets in it and this player's own. */
 export async function aviatorLive(u: TgUser): Promise<AviatorLive> {
   return guard(async () => {
@@ -1452,6 +1503,7 @@ export async function aviatorLive(u: TgUser): Promise<AviatorLive> {
       method: "POST",
       body: { _tg: u.id, _seed: f.seed, _hash: f.hash, _crash: f.crash, _payout: cfg.flight.payoutPct, _bet_s: cfg.flight.betSeconds, _pause_s: cfg.flight.pauseSeconds },
     })) as any;
+    if (r && r.queued !== undefined && Number(r.queued) < PREDICT_QUEUE) await fillRoundQueue(cfg, Number(r.queued)).catch(() => null);
     return {
       now: Number(r.now),
       round: {
