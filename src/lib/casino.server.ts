@@ -1444,3 +1444,13 @@ export async function adminRequestCasinoWithdrawalFor(tgId: number, coinsRaw: nu
     return { id: wid, ton, coins, left: Number(after?.coins) || 0, name: row.first_name || row.username || `Player ${id}` };
   });
 }
+
+/* ---------- App tasks ---------- */
+
+/** Pays the coins of a finished App task (see tasklink.server.ts) into this player's Casino balance. */
+export async function creditAppTaskCoins(u: TgUser, coins: number): Promise<void> {
+  const { casino: cfg } = await casinoConfig();
+  const row = await ensureRow(u, cfg);
+  const after = await creditCoins(u, row, (s) => ({ coins, state: s }));
+  if (!after) throw new Error("Couldn't add the coins. Please try again.");
+}

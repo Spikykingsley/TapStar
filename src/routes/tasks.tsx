@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useTelegram, haptic } from "@/hooks/useTelegram";
 import { useProfile, setProfile, useSettings } from "@/hooks/useProfile";
+import { AppTasks } from "@/components/tasklink/AppTasks";
 import { getTasks, completeTask, claimDailyCheckin, claimAdReward } from "@/lib/game.functions";
 import { useAdsgram } from "@/hooks/useAdsgram";
 import { Header } from "@/components/Header";
@@ -390,6 +391,11 @@ function TasksPage() {
             )}
           </div>
         </section>
+        <AppTasks
+          space="main"
+          initData={tg.initData}
+          onPaid={(coins) => setProfile({ ...profile, coins: profile.coins + coins, total_earned: profile.total_earned + coins })}
+        />
       </main>
 
       {/* Proof modal */}

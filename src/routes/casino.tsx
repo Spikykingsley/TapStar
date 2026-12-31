@@ -13,6 +13,7 @@ import {
   watchCasinoPlayBonus,
 } from "@/lib/casino.functions";
 import { CasinoTasks } from "@/components/casino/CasinoTasks";
+import { AppTasks, useAppTaskCount } from "@/components/tasklink/AppTasks";
 import { CasinoChip } from "@/components/casino/CasinoChip";
 import {
   CASINO_GAME_IDS,
@@ -421,7 +422,8 @@ function CasinoPage() {
   const showBonus = !!cfg && !!home?.player && cfg.adReward.enabled && home.ads.enabled;
   const nets = home ? casinoNetworks(home.ads) : [];
   const showExtra = !!cfg && !!home?.player && cfg.playBonus.enabled && home.ads.enabled && (cfg.games[game]?.dailyLimit ?? 0) > 0;
-  const showTasks = !!cfg && (cfg.tasks.some((t) => t.enabled && t.url) || (cfg.sponsor.enabled && !!cfg.sponsor.blockId && home?.ads.enabled !== false));
+  const appTaskCount = useAppTaskCount("casino", initData);
+  const showTasks = appTaskCount > 0 || !!cfg && (cfg.tasks.some((t) => t.enabled && t.url) || (cfg.sponsor.enabled && !!cfg.sponsor.blockId && home?.ads.enabled !== false));
 
   return (
     <div className="lv-casino relative min-h-screen overflow-hidden text-white">
@@ -663,6 +665,7 @@ function CasinoPage() {
         )}
 
         {home && cfg && home.player && tab === "tasks" && (
+        <>
           <CasinoTasks
             config={cfg}
             state={home.player.state}
@@ -671,6 +674,10 @@ function CasinoPage() {
             initData={initData}
             onPlayer={(player, change) => setHome((h) => (h ? { ...h, player, ...(change ?? {}) } : h))}
           />
+          <div className="mt-4">
+            <AppTasks space="casino" initData={initData} onPaid={() => load(initData)} />
+          </div>
+        </>
         )}
 
         {home && cfg && home.player && tab === "friends" && <Friends home={home} />}

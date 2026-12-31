@@ -24,6 +24,7 @@ function syncCloudflareBindingsToProcessEnv(request: Request): void {
     "SUPABASE_PUBLISHABLE_KEY",
     "VITE_SUPABASE_URL",
     "VITE_SUPABASE_PUBLISHABLE_KEY",
+    "TASKLINK_SECRET",
   ]) {
     const value = bindings[name];
     if (typeof value === "string" && value.length > 0) {

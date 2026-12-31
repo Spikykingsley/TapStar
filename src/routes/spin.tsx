@@ -13,6 +13,7 @@ import {
   watchSpinPlayBonus,
 } from "@/lib/spin.functions";
 import { SpinTasks } from "@/components/spin/SpinTasks";
+import { AppTasks, useAppTaskCount } from "@/components/tasklink/AppTasks";
 import { TapStarCoin } from "@/components/TapStarCoin";
 import {
   SPIN_GAME_IDS,
@@ -367,7 +368,8 @@ function SpinPage() {
   const showBonus = !!cfg && !!home?.player && cfg.adReward.enabled && home.ads.enabled;
   const nets = home ? spinNetworks(home.ads) : [];
   const showExtra = !!cfg && !!home?.player && cfg.playBonus.enabled && home.ads.enabled && (cfg.games[game]?.dailyLimit ?? 0) > 0;
-  const showTasks = !!cfg && (cfg.tasks.some((t) => t.enabled && t.url) || (cfg.sponsor.enabled && !!cfg.sponsor.blockId && home?.ads.enabled !== false));
+  const appTaskCount = useAppTaskCount("spin", initData);
+  const showTasks = appTaskCount > 0 || !!cfg && (cfg.tasks.some((t) => t.enabled && t.url) || (cfg.sponsor.enabled && !!cfg.sponsor.blockId && home?.ads.enabled !== false));
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#0c0622] text-white">
@@ -605,6 +607,7 @@ function SpinPage() {
         )}
 
         {home && cfg && home.player && tab === "tasks" && (
+        <>
           <SpinTasks
             config={cfg}
             state={home.player.state}
@@ -613,6 +616,10 @@ function SpinPage() {
             initData={initData}
             onPlayer={(player, change) => setHome((h) => (h ? { ...h, player, ...(change ?? {}) } : h))}
           />
+          <div className="mt-4">
+            <AppTasks space="spin" initData={initData} onPaid={() => load(initData)} />
+          </div>
+        </>
         )}
 
         {home && cfg && home.player && tab === "friends" && <Friends home={home} />}

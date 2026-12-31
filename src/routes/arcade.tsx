@@ -16,6 +16,7 @@ import {
   watchArcadePlayBonus,
 } from "@/lib/arcade.functions";
 import { ArcadeTasks } from "@/components/arcade/ArcadeTasks";
+import { AppTasks, useAppTaskCount } from "@/components/tasklink/AppTasks";
 import { ArcadeChip } from "@/components/arcade/ArcadeChip";
 import {
   ARCADE_GAME_IDS,
@@ -454,7 +455,8 @@ function ArcadePage() {
   const showBonus = !!cfg && !!home?.player && cfg.adReward.enabled && home.ads.enabled;
   const nets = home ? arcadeNetworks(home.ads) : [];
   const showExtra = !!cfg && !!home?.player && cfg.playBonus.enabled && home.ads.enabled && (cfg.games[game]?.dailyLimit ?? 0) > 0;
-  const showTasks = !!cfg && (cfg.tasks.some((t) => t.enabled && t.url) || (cfg.sponsor.enabled && !!cfg.sponsor.blockId && home?.ads.enabled !== false));
+  const appTaskCount = useAppTaskCount("arcade", initData);
+  const showTasks = appTaskCount > 0 || !!cfg && (cfg.tasks.some((t) => t.enabled && t.url) || (cfg.sponsor.enabled && !!cfg.sponsor.blockId && home?.ads.enabled !== false));
 
   return (
     <div className="lv-arcade relative min-h-screen overflow-hidden text-white">
@@ -725,6 +727,7 @@ function ArcadePage() {
         )}
 
         {home && cfg && home.player && tab === "tasks" && (
+        <>
           <ArcadeTasks
             config={cfg}
             state={home.player.state}
@@ -733,6 +736,10 @@ function ArcadePage() {
             initData={initData}
             onPlayer={(player, change) => setHome((h) => (h ? { ...h, player, ...(change ?? {}) } : h))}
           />
+          <div className="mt-4">
+            <AppTasks space="arcade" initData={initData} onPaid={() => load(initData)} />
+          </div>
+        </>
         )}
 
         {home && cfg && home.player && tab === "friends" && <Friends home={home} />}
