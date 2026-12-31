@@ -7,9 +7,9 @@ import {
   adminEditWithdrawalOffer, getPlayerWithdrawalOffers, respondToWithdrawalOffer, adminMarkAllAcceptedWithdrawalOffers, respondToAllWithdrawalOffers,
 } from "@/lib/manual-withdrawal.functions";
 
-type AppScope = "main" | "arcade" | "casino" | "spin" | "all";
+type AppScope = "main" | "arcade" | "casino" | "spin" | "aviator" | "all";
 type Currency = "TON" | "STARS";
-const appName: Record<string,string> = {main:"TapStar Main",arcade:"Pixel Rush Arcade",casino:"Lucky Verse Casino",spin:"Perfect Spin",all:"All four sections"};
+const appName: Record<string,string> = {main:"TapStar Main",arcade:"Pixel Rush Arcade",casino:"Lucky Verse Casino",spin:"Perfect Spin",aviator:"Aviator",all:"All five sections"};
 const money = (n:number,c:string) => c==="TON" ? `${Number(n).toFixed(4).replace(/0+$/,"").replace(/\.$/,"")} TON` : `${Number(n).toLocaleString()} Stars`;
 
 export function AdminWithdrawalOffers({initData}:{initData:string}) {
@@ -56,7 +56,7 @@ export function AdminWithdrawalOffers({initData}:{initData:string}) {
     </div>
     <div className="grid grid-cols-2 gap-2">
       <label className="text-xs font-semibold">Offers per selected account<input type="number" min="1" max="25" value={count} onChange={e=>setCount(e.target.value)} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"/></label>
-      <label className="text-xs font-semibold">App / withdrawal page<select value={scope} onChange={e=>{const next=e.target.value as AppScope;setScope(next);if(next!=="main")setCurrency("TON");}} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"><option value="all">All four sections</option><option value="main">TapStar Main</option><option value="arcade">Pixel Rush Arcade</option><option value="casino">Lucky Verse Casino</option><option value="spin">Perfect Spin</option></select></label>
+      <label className="text-xs font-semibold">App / withdrawal page<select value={scope} onChange={e=>{const next=e.target.value as AppScope;setScope(next);if(next!=="main")setCurrency("TON");}} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"><option value="all">All five sections</option><option value="main">TapStar Main</option><option value="arcade">Pixel Rush Arcade</option><option value="casino">Lucky Verse Casino</option><option value="spin">Perfect Spin</option><option value="aviator">Aviator</option></select></label>
       <label className="text-xs font-semibold">Minimum amount<input inputMode="decimal" value={min} onChange={e=>setMin(e.target.value)} placeholder="0.5" className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"/></label>
       <label className="text-xs font-semibold">Maximum amount<input inputMode="decimal" value={max} onChange={e=>setMax(e.target.value)} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"/></label>
       <label className="col-span-2 text-xs font-semibold">Currency<select value={currency} onChange={e=>setCurrency(e.target.value as Currency)} disabled={scope!=="main"} className="mt-1 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm disabled:opacity-60"><option value="TON">TON</option><option value="STARS">Telegram Stars</option></select></label>
@@ -87,9 +87,9 @@ export function AdminWithdrawalOffers({initData}:{initData:string}) {
 }
 
 const TON_RE=/^[UEk0][Qf][A-Za-z0-9_-]{46}$|^-?[01]:[0-9a-fA-F]{64}$/;
-const walletKey:Record<string,string>={main:"main_wallet",arcade:"arcade_wallet",casino:"casino_wallet",spin:"spin_wallet"};
+const walletKey:Record<string,string>={main:"main_wallet",arcade:"arcade_wallet",casino:"casino_wallet",spin:"spin_wallet",aviator:"aviator_wallet"};
 
-export function PlayerWithdrawalOffers({initData,app,hideWhenEmpty=false}:{initData:string;app:"main"|"arcade"|"casino"|"spin";hideWhenEmpty?:boolean}) {
+export function PlayerWithdrawalOffers({initData,app,hideWhenEmpty=false}:{initData:string;app:"main"|"arcade"|"casino"|"spin"|"aviator";hideWhenEmpty?:boolean}) {
   const qc=useQueryClient();
   const [accepting,setAccepting]=useState<string|null>(null);
   const [wallet,setWallet]=useState(()=>{try{return localStorage.getItem(walletKey[app])??"";}catch{return "";}});
