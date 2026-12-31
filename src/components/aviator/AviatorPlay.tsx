@@ -19,6 +19,9 @@ import { crashFromHex, fmtCoins, fmtX, multAt, msToMult, type AviatorConfig } fr
 type Live = Awaited<ReturnType<typeof aviatorLiveFn>>;
 type MyBet = Live["mine"][number];
 
+/** How far behind the server the flight is drawn, so the crash is known before the screen reaches it. */
+const FLIGHT_LAG_MS = 700;
+
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^Error:\s*/, "");
 
 /** Colour of a crash point chip, like the classic game: blue low, purple mid, pink high. */
@@ -42,6 +45,10 @@ export function AviatorPlay({
   const [live, setLive] = useState<Live | null>(null);
   const [err, setErr] = useState("");
   const skew = useRef(0);
+  /** Clock samples (round trip, offset); the fastest round trip gives the steadiest offset. */
+  const clock = useRef<Array<{ rtt: number; skew: number }>>([]);
+  /** Latest server time at which the current round was confirmed still flying. */
+  const safe = useRef<{ id: number; at: number }>({ id: 0, at: 0 });
   const [now, setNow] = useState(() => Date.now());
   const [proofRound, setProofRound] = useState<number | null>(null);
   const [list, setList] = useState<"all" | "mine" | "top">("all");
@@ -53,7 +60,9 @@ export function AviatorPlay({
       const asked = Date.now();
       const l = await aviatorLiveFn({ data: { initData } });
       const got = Date.now();
-      skew.current = l.now - Math.round((asked + got) / 2);
+      clock.current = [...clock.current.slice(-9), { rtt: got - asked, skew: l.now - Math.round((asked + got) / 2) }];
+      skew.current = clock.current.reduce((b, c) => (c.rtt < b.rtt ? c : b)).skew;
+      if (!l.round.crashed && (l.round.id !== safe.current.id || l.now > safe.current.at)) safe.current = { id: l.round.id, at: l.now };
       liveRef.current = l;
       setLive(l);
       onCoins(l.coins);
@@ -73,7 +82,7 @@ export function AviatorPlay({
       const l = liveRef.current;
       const n = Date.now() + skew.current;
       const flying = !!l && !l.round.crashed && n >= l.round.flyAt - 300;
-      t = setTimeout(loop, document.hidden ? 4000 : flying ? 450 : 1000);
+      t = setTimeout(loop, document.hidden ? 4000 : flying ? 350 : 1000);
     };
     void loop();
     return () => {
@@ -94,8 +103,27 @@ export function AviatorPlay({
   }, []);
 
   const r = live?.round;
-  const phase: "loading" | "betting" | "flying" | "crashed" = !r ? "loading" : r.crashed ? "crashed" : now < r.flyAt ? "betting" : "flying";
-  const mult = !r ? 1 : phase === "crashed" ? Number(r.crash ?? 1) : phase === "flying" ? multAt(now - r.flyAt) : 1;
+  // The flight is drawn a moment behind the server and never past the last moment the server
+  // confirmed the plane was still in the air, so the multiplier can't climb above the real crash
+  // point and then jump back down to it.
+  const crashAt = r && r.crashed ? r.crashAt ?? now : null;
+  const shownAt = !r
+    ? now
+    : Math.min(now - FLIGHT_LAG_MS, crashAt ?? (safe.current.id === r.id ? Math.max(safe.current.at, r.flyAt) : r.flyAt));
+  const phase: "loading" | "betting" | "flying" | "crashed" = !r
+    ? "loading"
+    : r.crashed && (crashAt === null || now - FLIGHT_LAG_MS >= crashAt)
+      ? "crashed"
+      : now < r.flyAt
+        ? "betting"
+        : "flying";
+  const mult = !r
+    ? 1
+    : phase === "crashed"
+      ? Number(r.crash ?? 1)
+      : phase === "flying"
+        ? Math.min(multAt(Math.max(0, shownAt - r.flyAt)), r.crashed && r.crash !== null ? Number(r.crash) : Infinity)
+        : 1;
 
   const myBets = live?.mine ?? [];
 
@@ -127,7 +155,7 @@ export function AviatorPlay({
     <div className="space-y-3">
       {live && live.history.length > 0 && <History items={live.history} onPick={setProofRound} />}
 
-      <Sky phase={phase} mult={mult} round={r ?? null} now={now} betSeconds={config.flight.betSeconds} />
+      <Sky phase={phase} mult={mult} round={r ?? null} now={now} flightAt={shownAt} betSeconds={config.flight.betSeconds} />
 
       {live?.rain && !live.rain.caught && live.rain.left > 0 && live.rain.endsAt > now && (
         <RainCard rain={live.rain} now={now} initData={initData} onDone={(c) => { onCoins(c); void poll(); }} />
@@ -223,18 +251,21 @@ function Sky({
   mult,
   round,
   now,
+  flightAt,
   betSeconds,
 }: {
   phase: "loading" | "betting" | "flying" | "crashed";
   mult: number;
   round: Live["round"] | null;
   now: number;
+  /** Time the flight is drawn at (a moment behind the server, never past the crash). */
+  flightAt: number;
   betSeconds: number;
 }) {
   // Plot: x = time (window grows with the flight), y = multiplier.
   const W = 100;
   const H = 62;
-  const flightMs = round && phase !== "betting" ? Math.max(0, Math.min(now, round.crashAt ?? now) - round.flyAt) : 0;
+  const flightMs = round && phase !== "betting" ? Math.max(0, Math.min(phase === "crashed" ? round.crashAt ?? flightAt : flightAt, round.crashAt ?? Infinity) - round.flyAt) : 0;
   const spanMs = Math.max(8000, flightMs * 1.15);
   const topMult = Math.max(2, mult * 1.25);
   const pt = (ms: number) => {
