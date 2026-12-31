@@ -260,7 +260,7 @@ export const getPlayerWithdrawalOffers = createServerFn({ method: "POST" })
   });
 
 export const respondToWithdrawalOffer = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({initData:z.string().min(1),offer_id:z.string().uuid(),response:z.enum(["accepted","rejected"]),app_scope:z.enum(["main","arcade","casino","spin"]),wallet:z.string().trim().max(120).optional()}).parse(d))
+  .inputValidator((d: unknown) => z.object({initData:z.string().min(1),offer_id:z.string().uuid(),response:z.enum(["accepted","rejected"]),app_scope:z.enum(["main","arcade","casino","spin","aviator"]),wallet:z.string().trim().max(120).optional()}).parse(d))
   .handler(async ({data}) => {
     const user=await verifiedPlayer(data.initData,data.app_scope);
     const {data:current,error:readError}=await db.from("admin_withdrawal_offers").select("id,currency")
