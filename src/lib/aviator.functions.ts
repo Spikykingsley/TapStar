@@ -108,9 +108,9 @@ export const getAviatorHome = createServerFn({ method: "POST" })
 export const getAviatorTicker = createServerFn({ method: "POST" }).handler(async () => {
   const { aviatorWithdrawTicker } = await import("./aviator.server");
   try {
-    return await aviatorWithdrawTicker(500);
+    return { items: await aviatorWithdrawTicker(500), serverNow: Date.now() };
   } catch {
-    return [];
+    return { items: [], serverNow: Date.now() };
   }
 });
 
