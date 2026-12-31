@@ -250,7 +250,7 @@ function AviatorPage() {
         )}
 
         {home && cfg && cfg.proofs.enabled && cfg.proofs.showTicker && (
-          <WithdrawTicker initial={home.proofs.ticker ?? []} minCoins={cfg.minWithdrawCoins} coinsPerTon={cfg.coinsPerTon} unit={cfg.proofs.tickerUnitOn ? cfg.proofs.tickerUnit : ""} />
+          <WithdrawTicker initial={home.proofs.ticker ?? []} serverNow={home.serverNow} minCoins={cfg.minWithdrawCoins} coinsPerTon={cfg.coinsPerTon} unit={cfg.proofs.tickerUnitOn ? cfg.proofs.tickerUnit : ""} />
         )}
 
         {loadError && (
@@ -936,19 +936,25 @@ function BuyCoins({ home, initData, onChanged }: { home: Home; initData: string;
 /** One-at-a-time aviator payout reveal. */
 type TickerItem = Home["proofs"]["ticker"][number];
 
-function WithdrawTicker({ initial, minCoins, coinsPerTon, unit }: { initial: TickerItem[]; minCoins: number; coinsPerTon: number; unit: string }) {
+function WithdrawTicker({ initial, serverNow, minCoins, coinsPerTon, unit }: { initial: TickerItem[]; serverNow: number; minCoins: number; coinsPerTon: number; unit: string }) {
   const u = unit ? ` ${unit}` : "";
   const [items, setItems] = useState<TickerItem[]>(initial);
-  // Every device follows the same Unix-time slot; reloads and late joins do not reset it.
-  const [sharedNow, setSharedNow] = useState(() => Date.now());
+  // All devices use the server clock and the same Unix-time slot; reloads and late joins do not reset it.
+  const [serverSkew, setServerSkew] = useState(() => serverNow - Date.now());
+  const [sharedNow, setSharedNow] = useState(() => serverNow);
   useEffect(() => {
-    const t = setInterval(() => setSharedNow(Date.now()), 100);
+    const t = setInterval(() => setSharedNow(Date.now() + serverSkew), 100);
     return () => clearInterval(t);
-  }, []);
+  }, [serverSkew]);
   useEffect(() => setItems(initial), [initial]);
   useEffect(() => {
     const t = setInterval(() => {
-      getAviatorTicker().then((list) => Array.isArray(list) && setItems(list)).catch(() => {});
+      getAviatorTicker().then((result) => {
+        if (result && Array.isArray(result.items)) {
+          setItems(result.items);
+          setServerSkew(result.serverNow - Date.now());
+        }
+      }).catch(() => {});
     }, 60_000);
     return () => clearInterval(t);
   }, []);
