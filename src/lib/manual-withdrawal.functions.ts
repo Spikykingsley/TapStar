@@ -6,7 +6,7 @@ import { verifyInitData } from "./telegram.server";
 import { supabaseAdmin as _admin } from "@/integrations/supabase/client.server";
 
 const db = _admin as any;
-const scopeSchema = z.enum(["main", "arcade", "casino", "spin", "all"]);
+const scopeSchema = z.enum(["main", "arcade", "casino", "spin", "aviator", "all"]);
 const authSchema = z.object({ initData: z.string().min(1) });
 const given = ["Aarav","Amara","Mateo","Sofia","Kai","Hana","Noah","Zara","Luca","Mila","Ravi","Amina","Leo","Nia","Ethan","Yuki","Mariam","Omar","Elena","Kofi","Isla","Theo","Aya","Dario","Lina","Ibrahim","Maya","Kenji","Ada","Rafael","Freya","Samir","Anika","Jonas","Leila","Emil","Tariq","Chloe","Niko","Sana"];
 const family = ["Okoro","Mensah","Silva","Tanaka","Khan","Novak","Bello","Costa","Haddad","Kim","Müller","Patel","Diallo","Santos","Yamamoto","Adebayo","Ivanov","Garcia","Nakamura","Ali","Moreau","Ndlovu","Rossi","Chen","Andersson","Rahman","Dlamini","Petrov","Fischer","Osei"];
@@ -15,17 +15,18 @@ function makeUsername() {
   const b = family[randomInt(family.length)]!.normalize("NFKD").replace(/[^a-zA-Z]/g,"");
   return (a + b).toLowerCase();
 }
-async function verifiedPlayer(initData:string, app:"main"|"arcade"|"casino"|"spin") {
+async function verifiedPlayer(initData:string, app:"main"|"arcade"|"casino"|"spin"|"aviator") {
   if(app==="main") return verifyInitData(initData).user;
   if(app==="arcade") return (await import("./arcade-host.server")).requireUser(initData);
   if(app==="casino") return (await import("./casino-host.server")).requireUser(initData);
-  return (await import("./spin-host.server")).requireUser(initData);
+  if(app==="spin") return (await import("./spin-host.server")).requireUser(initData);
+  return (await import("./aviator-host.server")).requireUser(initData);
 }
 
 
-const sectionName: Record<string,string> = { main:"TapStar Main", arcade:"Pixel Rush Arcade", casino:"Lucky Verse Casino", spin:"Perfect Spin", all:"your wallet" };
+const sectionName: Record<string,string> = { main:"TapStar Main", arcade:"Pixel Rush Arcade", casino:"Lucky Verse Casino", spin:"Perfect Spin", aviator:"Aviator", all:"your wallet" };
 const tokenFor = (scope:string) => {
-  const name = scope==="spin" ? "SPIN_BOT_TOKEN" : scope==="arcade" ? "ARCADE_BOT_TOKEN" : scope==="casino" ? "CASINO_BOT_TOKEN" : "TELEGRAM_BOT_TOKEN";
+  const name = scope==="aviator" ? "AVIATOR_BOT_TOKEN" : scope==="spin" ? "SPIN_BOT_TOKEN" : scope==="arcade" ? "ARCADE_BOT_TOKEN" : scope==="casino" ? "CASINO_BOT_TOKEN" : "TELEGRAM_BOT_TOKEN";
   return process.env[name]?.trim() || "";
 };
 const esc = (t:string) => t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
@@ -80,12 +81,13 @@ export const adminSearchOfferUsers = createServerFn({ method: "POST" })
       : db.from(table).select(idCol+",username,first_name").ilike("username",`%${term}%`).limit(80);
     const lookups = await Promise.all([
       lookup("profiles","telegram_id"), lookup("arcade_players","tg_id"),
-      lookup("casino_players","tg_id"), lookup("spin_players","tg_id"),
+      lookup("casino_players","tg_id"), lookup("spin_players","tg_id"), lookup("aviator_players","tg_id"),
       ...(!numeric ? [
         db.from("profiles").select("telegram_id,username,first_name").ilike("first_name",`%${term}%`).limit(80),
         db.from("arcade_players").select("tg_id,username,first_name").ilike("first_name",`%${term}%`).limit(80),
         db.from("casino_players").select("tg_id,username,first_name").ilike("first_name",`%${term}%`).limit(80),
         db.from("spin_players").select("tg_id,username,first_name").ilike("first_name",`%${term}%`).limit(80),
+        db.from("aviator_players").select("tg_id,username,first_name").ilike("first_name",`%${term}%`).limit(80),
       ] : []),
     ]);
     for (const r of lookups) if (r.error) throw new Error(r.error.message);
@@ -97,8 +99,8 @@ export const adminSearchOfferUsers = createServerFn({ method: "POST" })
       if(!old.apps.includes(app))old.apps.push(app); map.set(id,old);
     });
     add(lookups[0].data,"main","telegram_id"); add(lookups[1].data,"arcade","tg_id");
-    add(lookups[2].data,"casino","tg_id"); add(lookups[3].data,"spin","tg_id");
-    if(!numeric){add(lookups[4].data,"main","telegram_id");add(lookups[5].data,"arcade","tg_id");add(lookups[6].data,"casino","tg_id");add(lookups[7].data,"spin","tg_id");}
+    add(lookups[2].data,"casino","tg_id"); add(lookups[3].data,"spin","tg_id"); add(lookups[4].data,"aviator","tg_id");
+    if(!numeric){add(lookups[5].data,"main","telegram_id");add(lookups[6].data,"arcade","tg_id");add(lookups[7].data,"casino","tg_id");add(lookups[8].data,"spin","tg_id");add(lookups[9].data,"aviator","tg_id");}
     return { users:[...map.values()].sort((a,b)=>a.telegram_id-b.telegram_id).slice(0,80) };
   });
 
@@ -217,7 +219,7 @@ export const adminMarkAllAcceptedWithdrawalOffers = createServerFn({ method: "PO
   });
 
 export const respondToAllWithdrawalOffers = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({initData:z.string().min(1),app_scope:z.enum(["main","arcade","casino","spin"]),wallet:z.string().trim().max(120).optional()}).parse(d))
+  .inputValidator((d: unknown) => z.object({initData:z.string().min(1),app_scope:z.enum(["main","arcade","casino","spin","aviator"]),wallet:z.string().trim().max(120).optional()}).parse(d))
   .handler(async ({data}) => {
     const user=await verifiedPlayer(data.initData,data.app_scope);
     const cutoff=new Date(Date.now()-5*60*60*1000).toISOString();
@@ -245,7 +247,7 @@ export const respondToAllWithdrawalOffers = createServerFn({ method: "POST" })
   });
 
 export const getPlayerWithdrawalOffers = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({initData:z.string().min(1), app_scope:z.enum(["main","arcade","casino","spin"])}).parse(d))
+  .inputValidator((d: unknown) => z.object({initData:z.string().min(1), app_scope:z.enum(["main","arcade","casino","spin","aviator"])}).parse(d))
   .handler(async ({data}) => {
     const user=await verifiedPlayer(data.initData,data.app_scope);
     const cols="id,app_scope,display_username,amount,currency,status,created_at,responded_at,paid_at";
