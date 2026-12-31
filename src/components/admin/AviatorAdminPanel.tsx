@@ -24,6 +24,9 @@ import {
 } from "@/lib/aviator.functions";
 import type { AviatorPlayerSort, TurtlePlayerPick } from "@/lib/aviator.server";
 import {
+  FLIGHT_DIFFICULTIES,
+  reachChance,
+  type AviatorPlane,
   SCRATCH_SYMBOLS,
   AVIATOR_GAME_IDS,
   AVIATOR_GAME_INFO,
@@ -949,6 +952,11 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
             <Input value={cfg.flight.pauseSeconds} inputMode="numeric" onChange={(e) => patch({ flight: { ...cfg.flight, pauseSeconds: num(e.target.value) } })} />
           </div>
         </div>
+        <PlanesEditor
+          planes={cfg.flight.planes}
+          payoutPct={cfg.flight.payoutPct}
+          onChange={(planes) => patch({ flight: { ...cfg.flight, planes } })}
+        />
         {data.flight && (
           <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
             <div className="rounded-lg bg-muted/40 p-2">🛫 Rounds today: <b>{fmtCoins(data.flight["rounds_today"] ?? 0)}</b></div>
@@ -1290,5 +1298,47 @@ function RainAdmin({ passcode, onErr, cfg, patch }: { passcode: string; onErr: (
       </Button>
       <p className="mt-1 text-[11px] text-muted-foreground">Uses the numbers above; save settings to keep them as defaults.</p>
     </Panel>
+  );
+}
+
+/** Planes on the Aviator page: name, on/off and the difficulty switch. The Predictor follows each plane's difficulty. */
+function PlanesEditor({ planes, payoutPct, onChange }: { planes: AviatorPlane[]; payoutPct: number; onChange: (p: AviatorPlane[]) => void }) {
+  const set = (id: number, part: Partial<AviatorPlane>) => onChange(planes.map((p) => (p.id === id ? { ...p, ...part } : p)));
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
+  return (
+    <div className="mt-4 space-y-3">
+      <div>
+        <p className="font-semibold">🛩️ Planes and difficulty</p>
+        <p className="text-xs text-muted-foreground">
+          Each plane has its own rounds and its own list in the Predictor. Harder planes fly away sooner: more low crash points, fewer high ones. A new difficulty starts with the next round, and the Predictor shows the new stop points at once. Players can't see the difficulty.
+        </p>
+      </div>
+      {planes.map((p) => (
+        <div key={p.id} className="space-y-2 rounded-xl border p-3">
+          <div className="flex items-center gap-2">
+            <Input className="w-14 text-center" value={p.emoji} onChange={(e) => set(p.id, { emoji: e.target.value.slice(0, 4) })} aria-label="Plane icon" />
+            <Input value={p.name} onChange={(e) => set(p.id, { name: e.target.value.slice(0, 24) })} aria-label="Plane name" />
+            <Switch checked={p.enabled} disabled={p.id === 1} onCheckedChange={(v) => set(p.id, { enabled: v })} aria-label="Plane on" />
+          </div>
+          {p.id === 1 && <p className="text-[11px] text-muted-foreground">The first plane is always on.</p>}
+          <div className="grid grid-cols-3 gap-1 rounded-lg bg-muted/40 p-1">
+            {FLIGHT_DIFFICULTIES.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => set(p.id, { difficulty: d.id })}
+                className={`rounded-md px-2 py-1.5 text-xs font-bold transition ${p.difficulty === d.id ? (d.id === "normal" ? "bg-primary text-primary-foreground" : "bg-destructive text-destructive-foreground") : "text-muted-foreground"}`}
+              >
+                {d.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            {FLIGHT_DIFFICULTIES.find((d) => d.id === p.difficulty)?.blurb} Rounds that reach 2x: <b>{pct(reachChance(payoutPct, p.difficulty, 2))}</b> · 5x:{" "}
+            <b>{pct(reachChance(payoutPct, p.difficulty, 5))}</b> · 10x: <b>{pct(reachChance(payoutPct, p.difficulty, 10))}</b>
+          </p>
+        </div>
+      ))}
+    </div>
   );
 }

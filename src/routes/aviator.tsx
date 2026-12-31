@@ -165,6 +165,7 @@ function AviatorPage() {
   const [home, setHome] = useState<Home | null>(null);
   const [loadError, setLoadError] = useState("");
   const [tab, setTab] = useState<"play" | "tasks" | "friends" | "wallet">("play");
+  const [plane, setPlane] = useState(1);
   const [proofTab, setProofTab] = useState<"public" | "history">("public");
 
   const load = useCallback(async (auth: string) => {
@@ -306,7 +307,15 @@ function AviatorPage() {
 
         {home && cfg && home.player && cfg.enabled && tab === "play" && (
           <>
-            <AviatorPlay config={cfg} initData={initData} onCoins={setCoins} onBuy={() => setTab("wallet")} />
+            <PlanePicker planes={cfg.flight.planes} value={plane} onChange={setPlane} />
+            <AviatorPlay
+              key={`plane-${(cfg.flight.planes.find((p) => p.id === plane && p.enabled) ?? cfg.flight.planes[0]!).id}`}
+              track={(cfg.flight.planes.find((p) => p.id === plane && p.enabled) ?? cfg.flight.planes[0]!).id}
+              config={cfg}
+              initData={initData}
+              onCoins={setCoins}
+              onBuy={() => setTab("wallet")}
+            />
             {showTasks && (
               <button
                 onClick={() => setTab("tasks")}
@@ -1305,6 +1314,29 @@ function AviatorLoader() {
         <div className="lv-bar h-full w-1/3 rounded-full bg-gradient-to-r from-transparent via-[#ff2d55] to-transparent" />
       </div>
       <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.35em] text-slate-400">Preparing for take-off</p>
+    </div>
+  );
+}
+
+/** Plane tabs above the game, shown when the admin has more than one plane on. */
+function PlanePicker({ planes, value, onChange }: { planes: import("@/lib/aviator").AviatorPlane[]; value: number; onChange: (id: number) => void }) {
+  const on = planes.filter((p) => p.enabled);
+  if (on.length < 2) return null;
+  const current = on.some((p) => p.id === value) ? value : on[0]!.id;
+  return (
+    <div className="mb-3 flex gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-black/30 p-1">
+      {on.map((p) => (
+        <button
+          key={p.id}
+          onClick={() => onChange(p.id)}
+          className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+            current === p.id ? "bg-gradient-to-b from-[#ff4d6a] to-[#c3132f] text-white shadow-[0_6px_18px_rgba(255,45,85,0.35)]" : "text-slate-300"
+          }`}
+        >
+          <span>{p.emoji}</span>
+          <span className="truncate">{p.name}</span>
+        </button>
+      ))}
     </div>
   );
 }

@@ -17,6 +17,7 @@ export const Route = createFileRoute("/predictor")({
 type View = Awaited<ReturnType<typeof getAviatorPredictor>>;
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^Error:\s*/, "");
+const DIFF_LABEL: Record<string, string> = { normal: "Normal", hard: "Hard", very_hard: "Very hard" };
 const fmtX = (m: number) => `${(Math.floor(m * 100) / 100).toFixed(2)}x`;
 
 function tone(m: number) {
@@ -30,6 +31,9 @@ function PredictorPage() {
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState("");
   const [count, setCount] = useState(5);
+  const [track, setTrack] = useState(1);
+  const trackRef = useRef(1);
+  trackRef.current = track;
   const [now, setNow] = useState(Date.now());
   const busy = useRef(false);
 
@@ -46,7 +50,8 @@ function PredictorPage() {
     if (!initData || busy.current) return;
     busy.current = true;
     try {
-      const v = await getAviatorPredictor({ data: { initData, count } });
+      const v = await getAviatorPredictor({ data: { initData, count, track } });
+      if (v.track !== trackRef.current) return;
       setView(v);
       setError("");
     } catch (e) {
@@ -54,7 +59,7 @@ function PredictorPage() {
     } finally {
       busy.current = false;
     }
-  }, [initData, count]);
+  }, [initData, count, track]);
 
   useEffect(() => {
     if (!initData) return;
@@ -95,6 +100,34 @@ function PredictorPage() {
 
       {view && (
         <div className="mx-auto max-w-md space-y-4">
+          {view.planes.length > 1 && (
+            <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-white/5 p-1">
+              {view.planes.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => {
+                    if (p.id === view.track) return;
+                    setTrack(p.id);
+                    setView(null);
+                  }}
+                  className={`flex min-w-0 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-bold ${
+                    view.track === p.id ? "bg-amber-300 text-black" : "text-white/70"
+                  }`}
+                >
+                  <span>{p.emoji}</span>
+                  <span className="truncate">{p.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {(() => {
+            const p = view.planes.find((x) => x.id === view.track);
+            return p ? (
+              <p className="text-center text-xs text-white/60">
+                {p.emoji} {p.name} · Difficulty: <b className="text-white">{DIFF_LABEL[p.difficulty]}</b>
+              </p>
+            ) : null;
+          })()}
           <section className="rounded-3xl border border-white/10 bg-white/5 p-4">
             <div className="flex items-center justify-between">
               <p className="text-sm font-semibold text-white/70">This round {cur ? `#${cur.id}` : ""}</p>
@@ -122,7 +155,7 @@ function PredictorPage() {
               {view.next.map((r, i) => (
                 <li key={r.hash} className={`flex items-center justify-between rounded-2xl bg-gradient-to-r px-4 py-3 ${tone(r.crash)}`}>
                   <span className="text-sm font-semibold opacity-80">
-                    {i === 0 ? "Next" : `+${i + 1}`} · #{r.id}
+                    {i === 0 ? "Next" : `+${i + 1}`}
                   </span>
                   <span className="font-display text-2xl font-black">{fmtX(r.crash)}</span>
                 </li>

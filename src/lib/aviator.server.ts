@@ -39,6 +39,10 @@ import {
   playGame,
   looksLikeTonAddress,
   crashFromHex,
+  DIFFICULTY_CURVE,
+  planeOf,
+  type AviatorPlane,
+  type FlightDifficulty,
   type AviatorChoice,
   type AviatorConfig,
   type AviatorGameId,
@@ -1435,21 +1439,29 @@ export interface AviatorLive {
 
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
 
-function freshRound(cfg: AviatorConfig) {
+function freshRound(cfg: AviatorConfig, curve: number) {
   const seed = randomBytes(32).toString("hex");
   const hash = createHash("sha256").update(seed).digest("hex");
   const hmac = createHmac("sha256", seed).update(FAIR_MESSAGE).digest("hex");
-  return { seed, hash, crash: crashFromHex(hmac, cfg.flight.payoutPct, cfg.flight.maxMultiplier) };
+  return { seed, hash, crash: crashFromHex(hmac, cfg.flight.payoutPct, cfg.flight.maxMultiplier, curve) };
+}
+
+/** The plane a request is for (plane 1 when none is given); errors when that plane is off. */
+function planeFor(cfg: AviatorConfig, track: unknown): AviatorPlane {
+  const p = planeOf(cfg, track ?? 1);
+  if (!p) throw new Error("This plane is not flying right now.");
+  return p;
 }
 
 /** How many rounds are made ahead of time, so the Predictor can show them. */
 const PREDICT_QUEUE = 10;
 
 /** Tops the round queue up to PREDICT_QUEUE. Extra rows from two players at once are harmless. */
-async function fillRoundQueue(cfg: AviatorConfig, have: number) {
+async function fillRoundQueue(cfg: AviatorConfig, plane: AviatorPlane, have: number) {
   const need = PREDICT_QUEUE - have;
   if (need <= 0) return;
-  const rows = Array.from({ length: need }, () => freshRound(cfg));
+  const curve = DIFFICULTY_CURVE[plane.difficulty];
+  const rows = Array.from({ length: need }, () => ({ ...freshRound(cfg, curve), track: plane.id, curve }));
   await sb("aviator_round_queue", { method: "POST", prefer: "return=minimal", body: rows });
 }
 
@@ -1461,21 +1473,29 @@ export interface AviatorPrediction {
 }
 export interface AviatorPredictorView {
   now: number;
+  /** Planes that are on, and the one shown. */
+  planes: Array<{ id: number; name: string; emoji: string; difficulty: FlightDifficulty }>;
+  track: number;
   current: (AviatorPrediction & { flyAt: number; crashAt: number; crashed: boolean }) | null;
   next: AviatorPrediction[];
   history: Array<{ id: number; crash: number }>;
 }
 
 /** Admin only: the round now and the stop points of the next rounds, in the order they will be played. */
-export async function aviatorPredictor(count: number): Promise<AviatorPredictorView> {
+export async function aviatorPredictor(count: number, track: number): Promise<AviatorPredictorView> {
   return guard(async () => {
     const { aviator: cfg } = await aviatorConfig();
-    let queue = ((await sb(`aviator_round_queue?select=id,crash,hash&order=id.asc&limit=${PREDICT_QUEUE}`)) ?? []) as Array<{ id: number; crash: number | string; hash: string }>;
+    const plane = planeOf(cfg, track) ?? planeFor(cfg, 1);
+    const curve = DIFFICULTY_CURVE[plane.difficulty];
+    // Rounds queued with another difficulty will never fly (the game drops them), so drop them here too.
+    await sb(`aviator_round_queue?track=eq.${plane.id}&curve=neq.${curve}`, { method: "DELETE", prefer: "return=minimal" });
+    const qPath = `aviator_round_queue?select=id,crash,hash&track=eq.${plane.id}&curve=eq.${curve}&order=id.asc&limit=${PREDICT_QUEUE}`;
+    let queue = ((await sb(qPath)) ?? []) as Array<{ id: number; crash: number | string; hash: string }>;
     if (queue.length < PREDICT_QUEUE) {
-      await fillRoundQueue(cfg, queue.length);
-      queue = ((await sb(`aviator_round_queue?select=id,crash,hash&order=id.asc&limit=${PREDICT_QUEUE}`)) ?? []) as typeof queue;
+      await fillRoundQueue(cfg, plane, queue.length);
+      queue = ((await sb(qPath)) ?? []) as typeof queue;
     }
-    const rounds = ((await sb("aviator_rounds?select=id,crash,hash,fly_at,crash_at&order=id.desc&limit=11")) ?? []) as Array<{
+    const rounds = ((await sb(`aviator_rounds?select=id,crash,hash,fly_at,crash_at&track=eq.${plane.id}&order=id.desc&limit=11`)) ?? []) as Array<{
       id: number; crash: number | string; hash: string; fly_at: string; crash_at: string;
     }>;
     const now = Date.now();
@@ -1484,6 +1504,8 @@ export async function aviatorPredictor(count: number): Promise<AviatorPredictorV
     const base = cur ? Number(cur.id) : 0;
     return {
       now,
+      planes: cfg.flight.planes.filter((p) => p.enabled).map((p) => ({ id: p.id, name: p.name, emoji: p.emoji, difficulty: p.difficulty })),
+      track: plane.id,
       current: cur
         ? { id: base, crash: Number(cur.crash), hash: cur.hash, flyAt: Date.parse(cur.fly_at), crashAt: curCrashAt, crashed: now >= curCrashAt }
         : null,
@@ -1494,16 +1516,21 @@ export async function aviatorPredictor(count: number): Promise<AviatorPredictorV
 }
 
 /** The current round, the last crash points, everyone's bets in it and this player's own. */
-export async function aviatorLive(u: TgUser): Promise<AviatorLive> {
+export async function aviatorLive(u: TgUser, track = 1): Promise<AviatorLive> {
   return guard(async () => {
     const { aviator: cfg } = await aviatorConfig();
+    const plane = planeFor(cfg, track);
+    const curve = DIFFICULTY_CURVE[plane.difficulty];
     await ensureRow(u, cfg);
-    const f = freshRound(cfg);
-    const r = (await sb("rpc/aviator_live", {
+    const f = freshRound(cfg, curve);
+    const r = (await sb("rpc/aviator_live_plane", {
       method: "POST",
-      body: { _tg: u.id, _seed: f.seed, _hash: f.hash, _crash: f.crash, _payout: cfg.flight.payoutPct, _bet_s: cfg.flight.betSeconds, _pause_s: cfg.flight.pauseSeconds },
+      body: {
+        _tg: u.id, _track: plane.id, _seed: f.seed, _hash: f.hash, _crash: f.crash, _curve: curve,
+        _payout: cfg.flight.payoutPct, _bet_s: cfg.flight.betSeconds, _pause_s: cfg.flight.pauseSeconds,
+      },
     })) as any;
-    if (r && r.queued !== undefined && Number(r.queued) < PREDICT_QUEUE) await fillRoundQueue(cfg, Number(r.queued)).catch(() => null);
+    if (r && r.queued !== undefined && Number(r.queued) < PREDICT_QUEUE) await fillRoundQueue(cfg, plane, Number(r.queued)).catch(() => null);
     return {
       now: Number(r.now),
       round: {
@@ -1591,7 +1618,7 @@ export async function aviatorRoundProof(round: number) {
   return guard(async () => {
     const r = (await sb("rpc/aviator_round_proof", { method: "POST", body: { _round: round } })) as any;
     if (!r) throw new Error("Round not found.");
-    return { id: Number(r.id), hash: String(r.hash), payoutPct: Number(r.payoutPct), crash: num(r.crash), seed: r.seed ?? null, message: FAIR_MESSAGE };
+    return { id: Number(r.id), hash: String(r.hash), payoutPct: Number(r.payoutPct), curve: Number(r.curve ?? 1) || 1, crash: num(r.crash), seed: r.seed ?? null, message: FAIR_MESSAGE };
   });
 }
 

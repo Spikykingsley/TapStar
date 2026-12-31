@@ -36,7 +36,9 @@ export function AviatorPlay({
   initData,
   onCoins,
   onBuy,
+  track = 1,
 }: {
+  track?: number;
   config: AviatorConfig;
   initData: string;
   onCoins: (coins: number) => void;
@@ -58,7 +60,7 @@ export function AviatorPlay({
   const poll = useCallback(async () => {
     try {
       const asked = Date.now();
-      const l = await aviatorLiveFn({ data: { initData } });
+      const l = await aviatorLiveFn({ data: { initData, track } });
       const got = Date.now();
       clock.current = [...clock.current.slice(-9), { rtt: got - asked, skew: l.now - Math.round((asked + got) / 2) }];
       skew.current = clock.current.reduce((b, c) => (c.rtt < b.rtt ? c : b)).skew;
@@ -70,7 +72,7 @@ export function AviatorPlay({
     } catch (e) {
       setErr(errText(e));
     }
-  }, [initData, onCoins]);
+  }, [initData, onCoins, track]);
 
   // Poll the server: faster while the plane is in the air so the crash shows at once.
   useEffect(() => {
@@ -837,7 +839,7 @@ function FairnessModal({ round, onClose }: { round: number; onClose: () => void 
         if (x.seed) {
           const h = await sha256Hex(x.seed);
           const mac = await hmacHex(x.seed, x.message);
-          setCheck({ hashOk: h === x.hash, crash: crashFromHex(mac, x.payoutPct, 1e9) });
+          setCheck({ hashOk: h === x.hash, crash: crashFromHex(mac, x.payoutPct, 1e9, x.curve) });
         }
       })
       .catch((e) => setErr(errText(e)));
@@ -868,7 +870,7 @@ function FairnessModal({ round, onClose }: { round: number; onClose: () => void 
               </div>
             )}
             <p className="text-[10px] leading-relaxed text-slate-500">
-              Formula: h = HMAC-SHA256(seed, "{p.message}"), r = first 13 hex digits of h ÷ 2^52, crash = floor(({p.payoutPct}/100) ÷ (1 − r) × 100) ÷ 100, at least 1.00x. Growth: {fmtX(2)} after {(msToMult(2) / 1000).toFixed(1)}s.
+              Formula: h = HMAC-SHA256(seed, "{p.message}"), r = first 13 hex digits of h ÷ 2^52, crash = floor(({p.payoutPct}/100) ÷ (1 − r){p.curve !== 1 ? `^${p.curve}` : ""} × 100) ÷ 100, at least 1.00x. Growth: {fmtX(2)} after {(msToMult(2) / 1000).toFixed(1)}s.
             </p>
           </div>
         )}

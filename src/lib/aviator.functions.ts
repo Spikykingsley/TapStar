@@ -24,7 +24,15 @@ export const getAviatorHome = createServerFn({ method: "POST" })
       monetagEnabled: !!nets.monetagZoneId,
       monetagZoneId: nets.monetagZoneId,
     };
-    const publicCfg = { ...aviator, botId: "", predictorBotId: "", adsgramRewardKey: "", topup: { ...aviator.topup, wallet: "" } };
+    const publicCfg = {
+      ...aviator,
+      botId: "",
+      predictorBotId: "",
+      adsgramRewardKey: "",
+      topup: { ...aviator.topup, wallet: "" },
+      // Players never see how hard each plane is set.
+      flight: { ...aviator.flight, planes: aviator.flight.planes.map((p) => ({ ...p, difficulty: "normal" as const })) },
+    };
     const topupOpen = aviator.topup.enabled && !!s.aviatorTopupWallet(app, aviator);
     // Payout proofs everyone can see (also before signing in).
     let payouts: import("./aviator.server").AviatorPublicPayout[] = [];
@@ -367,10 +375,13 @@ const posInt = (v: unknown) => {
 };
 
 export const aviatorLiveFn = createServerFn({ method: "POST" })
-  .inputValidator((d: { initData: string }) => ({ initData: String(d?.initData ?? "") }))
+  .inputValidator((d: { initData: string; track?: number }) => ({
+    initData: String(d?.initData ?? ""),
+    track: Math.min(4, Math.max(1, Math.floor(Number(d?.track) || 1))),
+  }))
   .handler(async ({ data }) => {
     const { aviatorLive } = await import("./aviator.server");
-    return aviatorLive(await user(data.initData));
+    return aviatorLive(await user(data.initData), data.track);
   });
 
 export const placeAviatorBetFn = createServerFn({ method: "POST" })
@@ -459,10 +470,13 @@ export const adminStartAviatorRainFn = createServerFn({ method: "POST" })
 
 /** Admin-only Predictor: the round in the air and the stop points of the next rounds. */
 export const getAviatorPredictor = createServerFn({ method: "POST" })
-  .inputValidator((d: { initData: string; count?: number }) => d)
+  .inputValidator((d: { initData: string; count?: number; track?: number }) => d)
   .handler(async ({ data }) => {
     const { requirePredictorAdmin } = await import("./aviator-host.server");
     await requirePredictorAdmin(data.initData);
     const s = await import("./aviator.server");
-    return s.aviatorPredictor(Math.min(10, Math.max(1, Math.floor(Number(data.count) || 5))));
+    return s.aviatorPredictor(
+      Math.min(10, Math.max(1, Math.floor(Number(data.count) || 5))),
+      Math.min(4, Math.max(1, Math.floor(Number(data.track) || 1))),
+    );
   });

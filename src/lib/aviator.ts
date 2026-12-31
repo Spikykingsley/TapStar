@@ -149,6 +149,67 @@ export interface AviatorSponsor {
   dailyLimit: number;
 }
 
+/** How often a plane flies away early. Normal is the classic curve; harder ones crash low far more often. */
+export type FlightDifficulty = "normal" | "hard" | "very_hard";
+
+export const FLIGHT_DIFFICULTIES: Array<{ id: FlightDifficulty; label: string; blurb: string }> = [
+  { id: "normal", label: "Normal", blurb: "Classic Aviator: low and high crash points the usual way." },
+  { id: "hard", label: "Hard", blurb: "Ends sooner: more low crash points, fewer big ones." },
+  { id: "very_hard", label: "Very hard", blurb: "Ends fast: mostly low crash points, big ones are rare." },
+];
+
+/**
+ * Curve power per difficulty. crash = (payout / 100) ÷ (1 − r)^curve, so a smaller curve gives lower crash points.
+ * Chance to reach x: (payout / 100 ÷ x)^(1 / curve).
+ */
+export const DIFFICULTY_CURVE: Record<FlightDifficulty, number> = { normal: 1, hard: 0.8, very_hard: 0.6 };
+
+/** One plane on the Aviator page. Each has its own shared rounds, history and Predictor list. */
+export interface AviatorPlane {
+  /** 1 to MAX_PLANES; plane 1 is the original Lucky Pilot. */
+  id: number;
+  name: string;
+  emoji: string;
+  enabled: boolean;
+  difficulty: FlightDifficulty;
+}
+
+export const MAX_PLANES = 4;
+
+export const DEFAULT_PLANES: AviatorPlane[] = [
+  { id: 1, name: "Lucky Pilot", emoji: "✈️", enabled: true, difficulty: "normal" },
+  { id: 2, name: "Jet Rush", emoji: "🛩️", enabled: true, difficulty: "normal" },
+  { id: 3, name: "Rocket X", emoji: "🚀", enabled: true, difficulty: "normal" },
+  { id: 4, name: "Sky Hawk", emoji: "🦅", enabled: false, difficulty: "normal" },
+];
+
+/** Chance (0–1) a round reaches multiplier x, for the admin's preview. */
+export function reachChance(payoutPct: number, difficulty: FlightDifficulty, x: number): number {
+  if (x <= 1) return 1;
+  return Math.min(1, Math.pow(payoutPct / 100 / x, 1 / DIFFICULTY_CURVE[difficulty]));
+}
+
+export function normalizePlanes(raw: unknown): AviatorPlane[] {
+  const list = Array.isArray(raw) ? raw : [];
+  return DEFAULT_PLANES.map((d) => {
+    const r: any = list.find((x: any) => x && Number(x.id) === d.id) ?? {};
+    const diff = FLIGHT_DIFFICULTIES.some((f) => f.id === r.difficulty) ? (r.difficulty as FlightDifficulty) : d.difficulty;
+    return {
+      id: d.id,
+      name: String(r.name ?? "").replace(/[<>]/g, "").trim().slice(0, 24) || d.name,
+      emoji: String(r.emoji ?? "").trim().slice(0, 4) || d.emoji,
+      enabled: d.id === 1 ? true : typeof r.enabled === "boolean" ? r.enabled : d.enabled,
+      difficulty: diff,
+    };
+  });
+}
+
+/** The plane with this id when it's on, else null. */
+export function planeOf(cfg: AviatorConfig, id: unknown): AviatorPlane | null {
+  const n = Math.floor(Number(id) || 1);
+  return cfg.flight.planes.find((p) => p.id === n && p.enabled) ?? null;
+}
+
 /** The crash game: shared rounds where the multiplier climbs until the plane flies away. */
 export interface AviatorFlight {
   minBet: number;
@@ -164,6 +225,8 @@ export interface AviatorFlight {
   betSeconds: number;
   /** Seconds the crash point stays on screen before the next round. */
   pauseSeconds: number;
+  /** Planes on the Aviator page, each with its own difficulty switch. */
+  planes: AviatorPlane[];
 }
 
 export interface AviatorFreeBet {
@@ -321,7 +384,7 @@ export const DEFAULT_AVIATOR: AviatorConfig = {
   tasks: [],
   taskSeconds: 10,
   sponsor: { enabled: false, blockId: "", coins: 100, dailyLimit: 10 },
-  flight: { minBet: 100, maxBet: 100_000, payoutPct: 97, maxMultiplier: 1000, maxWin: 5_000_000, betSeconds: 7, pauseSeconds: 4 },
+  flight: { minBet: 100, maxBet: 100_000, payoutPct: 97, maxMultiplier: 1000, maxWin: 5_000_000, betSeconds: 7, pauseSeconds: 4, planes: DEFAULT_PLANES.map((p) => ({ ...p })) },
   freeBet: { enabled: true, coins: 200 },
   cashback: { enabled: true, pct: 10 },
   rain: { enabled: true, coinsEach: 100, players: 20, minutes: 2 },
@@ -449,6 +512,7 @@ export function normalizeAviator(raw: unknown): AviatorConfig {
       maxWin: int(r.flight?.maxWin, 0, 1_000_000_000_000, d.flight.maxWin),
       betSeconds: int(r.flight?.betSeconds, 3, 60, d.flight.betSeconds),
       pauseSeconds: int(r.flight?.pauseSeconds, 2, 60, d.flight.pauseSeconds),
+      planes: normalizePlanes(r.flight?.planes),
     },
     freeBet: {
       enabled: typeof r.freeBet?.enabled === "boolean" ? r.freeBet.enabled : d.freeBet.enabled,
@@ -486,9 +550,10 @@ export function msToMult(m: number): number {
  * Crash point from the round's HMAC (hex). With payout p%, the chance to reach x is p/(100x),
  * so cashing out at any x pays back p% on average.
  */
-export function crashFromHex(hex: string, payoutPct: number, maxMultiplier: number): number {
+export function crashFromHex(hex: string, payoutPct: number, maxMultiplier: number, curve = 1): number {
   const r = parseInt(hex.slice(0, 13), 16) / 2 ** 52;
-  const raw = (payoutPct / 100) / (1 - r);
+  const k = curve > 0 && curve <= 1 ? curve : 1;
+  const raw = (payoutPct / 100) / Math.pow(1 - r, k);
   const c = Math.floor(raw * 100) / 100;
   return Math.min(Math.max(1, c), maxMultiplier);
 }
