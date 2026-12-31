@@ -149,6 +149,43 @@ export interface AviatorSponsor {
   dailyLimit: number;
 }
 
+/** The crash game: shared rounds where the multiplier climbs until the plane flies away. */
+export interface AviatorFlight {
+  minBet: number;
+  /** 0 = no limit. */
+  maxBet: number;
+  /** Long-run share of stakes paid back (house edge = 100 - this). */
+  payoutPct: number;
+  /** Highest crash point a round can reach. */
+  maxMultiplier: number;
+  /** Most coins one bet can win (0 = no limit). */
+  maxWin: number;
+  /** Seconds players have to bet before take-off. */
+  betSeconds: number;
+  /** Seconds the crash point stays on screen before the next round. */
+  pauseSeconds: number;
+}
+
+export interface AviatorFreeBet {
+  enabled: boolean;
+  /** Stake of the daily free bet. The player keeps what it wins above the stake. */
+  coins: number;
+}
+
+export interface AviatorCashback {
+  enabled: boolean;
+  /** Share of last week's net loss paid back. */
+  pct: number;
+}
+
+export interface AviatorRainSettings {
+  enabled: boolean;
+  /** Defaults filled in on the admin's "Start coin rain" form. */
+  coinsEach: number;
+  players: number;
+  minutes: number;
+}
+
 export interface AviatorConfig {
   enabled: boolean;
   name: string;
@@ -200,6 +237,10 @@ export interface AviatorConfig {
   /** Seconds a player waits after opening a task link before they can claim. */
   taskSeconds: number;
   sponsor: AviatorSponsor;
+  flight: AviatorFlight;
+  freeBet: AviatorFreeBet;
+  cashback: AviatorCashback;
+  rain: AviatorRainSettings;
 }
 
 export const MAX_TASKS = 50;
@@ -210,7 +251,7 @@ export const WHEEL_SLICES = 8;
 
 export const DEFAULT_AVIATOR: AviatorConfig = {
   enabled: true,
-  name: "Lucky Verse Aviator",
+  name: "Lucky Pilot",
   botId: "",
   botUsername: "",
   requireAd: true,
@@ -277,6 +318,10 @@ export const DEFAULT_AVIATOR: AviatorConfig = {
   tasks: [],
   taskSeconds: 10,
   sponsor: { enabled: false, blockId: "", coins: 100, dailyLimit: 10 },
+  flight: { minBet: 100, maxBet: 100_000, payoutPct: 97, maxMultiplier: 1000, maxWin: 5_000_000, betSeconds: 7, pauseSeconds: 4 },
+  freeBet: { enabled: true, coins: 200 },
+  cashback: { enabled: true, pct: 10 },
+  rain: { enabled: true, coinsEach: 100, players: 20, minutes: 2 },
 };
 
 const int = (v: unknown, min: number, max: number, fallback: number) => {
@@ -392,7 +437,60 @@ export function normalizeAviator(raw: unknown): AviatorConfig {
       coins: int(r.sponsor?.coins, 0, 1_000_000_000, d.sponsor.coins),
       dailyLimit: int(r.sponsor?.dailyLimit, 0, 1000, d.sponsor.dailyLimit),
     },
+    flight: {
+      minBet: int(r.flight?.minBet, 1, 1_000_000_000, d.flight.minBet),
+      maxBet: int(r.flight?.maxBet, 0, 1_000_000_000_000, d.flight.maxBet),
+      payoutPct: Math.min(99, Math.max(50, Number(r.flight?.payoutPct) || d.flight.payoutPct)),
+      maxMultiplier: int(r.flight?.maxMultiplier, 2, 100_000, d.flight.maxMultiplier),
+      maxWin: int(r.flight?.maxWin, 0, 1_000_000_000_000, d.flight.maxWin),
+      betSeconds: int(r.flight?.betSeconds, 3, 60, d.flight.betSeconds),
+      pauseSeconds: int(r.flight?.pauseSeconds, 2, 60, d.flight.pauseSeconds),
+    },
+    freeBet: {
+      enabled: typeof r.freeBet?.enabled === "boolean" ? r.freeBet.enabled : d.freeBet.enabled,
+      coins: int(r.freeBet?.coins, 0, 1_000_000_000, d.freeBet.coins),
+    },
+    cashback: {
+      enabled: typeof r.cashback?.enabled === "boolean" ? r.cashback.enabled : d.cashback.enabled,
+      pct: int(r.cashback?.pct, 0, 100, d.cashback.pct),
+    },
+    rain: {
+      enabled: typeof r.rain?.enabled === "boolean" ? r.rain.enabled : d.rain.enabled,
+      coinsEach: int(r.rain?.coinsEach, 1, 1_000_000_000, d.rain.coinsEach),
+      players: int(r.rain?.players, 1, 100_000, d.rain.players),
+      minutes: int(r.rain?.minutes, 1, 1440, d.rain.minutes),
+    },
   };
+}
+
+/* ---------- Crash game math (the database uses the same formula) ---------- */
+
+/** Multiplier growth per second of flight: mult = e^(FLIGHT_GROWTH * seconds). */
+export const FLIGHT_GROWTH = 0.07;
+
+/** The multiplier `ms` milliseconds after take-off, floored to 2 decimals. */
+export function multAt(ms: number): number {
+  return Math.floor(Math.exp(FLIGHT_GROWTH * Math.max(0, ms) / 1000) * 100) / 100;
+}
+
+/** Milliseconds of flight to reach multiplier `m`. */
+export function msToMult(m: number): number {
+  return (Math.log(Math.max(1, m)) / FLIGHT_GROWTH) * 1000;
+}
+
+/**
+ * Crash point from the round's HMAC (hex). With payout p%, the chance to reach x is p/(100x),
+ * so cashing out at any x pays back p% on average.
+ */
+export function crashFromHex(hex: string, payoutPct: number, maxMultiplier: number): number {
+  const r = parseInt(hex.slice(0, 13), 16) / 2 ** 52;
+  const raw = (payoutPct / 100) / (1 - r);
+  const c = Math.floor(raw * 100) / 100;
+  return Math.min(Math.max(1, c), maxMultiplier);
+}
+
+export function fmtX(m: number): string {
+  return `${(Math.floor(m * 100) / 100).toFixed(2)}x`;
 }
 
 /** Adsgram Task block ID, "task-123", or "" when it isn't one. */

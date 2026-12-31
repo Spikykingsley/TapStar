@@ -1,6 +1,6 @@
-// TapStar Aviator on the server: players, plays, ad checks and withdrawals.
+// Aviator (Lucky Pilot) on the server: players, plays, ad checks and withdrawals.
 // Balances only change here (or in the SQL functions in supabase/aviator.sql), never in the browser.
-import { randomInt } from "node:crypto";
+import { randomInt, randomBytes, createHash, createHmac } from "node:crypto";
 import { playersReady, sb, readConfig, getActivePayoutChannel, getPayoutProofUrl, type AppConfig, type TgUser } from "./aviator-host.server";
 import { dayKey } from "./aviator-day";
 import {
@@ -38,6 +38,7 @@ import {
   playBlocked,
   playGame,
   looksLikeTonAddress,
+  crashFromHex,
   type AviatorChoice,
   type AviatorConfig,
   type AviatorGameId,
@@ -107,7 +108,7 @@ export interface AviatorWithdrawal {
 }
 
 const COLS = "tg_id,username,first_name,coins,total_won,total_withdrawn,state,version,allow_withdrawal_name_change,allow_multiple_withdrawals";
-const NOT_READY = "The aviator isn't set up yet. The admin needs to run the aviator SQL (supabase/migrations/20261229150000_aviator.sql) in Supabase.";
+const NOT_READY = "The aviator isn't set up yet. The admin needs to run the aviator SQL (supabase/migrations/20261231010000_aviator.sql) in Supabase.";
 
 /** Turns a database error into a short message a player can read. */
 export function dbMessage(e: unknown): string {
@@ -846,39 +847,12 @@ export async function adminAviatorTaskStats(): Promise<AviatorTaskStat[]> {
 /* ---------- Payout proofs ---------- */
 
 /** Recent paid TON withdrawals from TapStar Aviator and the main TapStar app. */
-export async function publicAviatorPayouts(limit = 500, app?: AppConfig): Promise<AviatorPublicPayout[]> {
-  const [aviatorResult, mainResult, legacyResult] = await Promise.allSettled([
-    sb(
-      `aviator_withdrawals?status=eq.paid&select=id,first_name,username,proof_name,coins,ton,wallet,tx_hash,resolved_at&order=resolved_at.desc.nullslast&limit=${limit}`,
-    ) as Promise<AviatorWithdrawal[]>,
-    sb(
-      `withdrawals?status=eq.paid&method=eq.ton&select=id,coins_spent,ton_amount,ton_wallet,note,processed_at,created_at,profiles(first_name,username)&order=processed_at.desc.nullslast&limit=${limit}`,
-    ) as Promise<Array<{
-      id: string;
-      coins_spent: number | string;
-      ton_amount: number | string | null;
-      ton_wallet: string | null;
-      processed_at?: string | null;
-      created_at: string;
-      profiles?: { first_name?: string | null; username?: string | null } | null;
-    }>>,
-    sb(
-      `spin_legacy_payout_proofs?source_app=eq.Ninja%20Turtle&select=source_withdrawal_id,first_name,amount,ton_amount,address,tx_hash,paid_at,hide_name&order=paid_at.desc&limit=${limit}`,
-    ) as Promise<Array<{
-      source_withdrawal_id: string;
-      first_name: string | null;
-      amount: number | string;
-      ton_amount: number | string;
-      address: string;
-      tx_hash: string;
-      paid_at: string;
-      hide_name: boolean;
-    }>>,
-  ]);
-  const aviatorRows = aviatorResult.status === "fulfilled" ? aviatorResult.value : [];
-  const mainRows = mainResult.status === "fulfilled" ? mainResult.value : [];
-  const legacyRows = legacyResult.status === "fulfilled" ? legacyResult.value : [];
-  const aviatorProofs: AviatorPublicPayout[] = (aviatorRows ?? []).map((w) => ({
+export async function publicAviatorPayouts(limit = 500, _app?: AppConfig): Promise<AviatorPublicPayout[]> {
+  // Only this app's own paid withdrawals: players never see other apps' payouts here.
+  const rows = ((await sb(
+    `aviator_withdrawals?status=eq.paid&select=id,first_name,username,proof_name,coins,ton,wallet,tx_hash,resolved_at&order=resolved_at.desc.nullslast&limit=${limit}`,
+  )) ?? []) as AviatorWithdrawal[];
+  return rows.map((w) => ({
     id: Number(w.id),
     name: maskName(w.proof_name || w.first_name || w.username || ""),
     coins: Number(w.coins) || 0,
@@ -887,31 +861,6 @@ export async function publicAviatorPayouts(limit = 500, app?: AppConfig): Promis
     tx_hash: w.tx_hash || null,
     paid_at: w.resolved_at,
   }));
-  const mainProofs: AviatorPublicPayout[] = (mainRows ?? []).map((w) => ({
-    id: `tapstar-${w.id}`,
-    name: maskName(w.profiles?.first_name || w.profiles?.username || "Player"),
-    coins: Number(w.coins_spent) || 0,
-    ton: Number(w.ton_amount) || 0,
-    wallet: shortWallet(w.ton_wallet || ""),
-    tx_hash: null,
-    paid_at: w.processed_at || w.created_at,
-  }));
-  // Historical Ninja Turtle records are copied as original paid receipts. Keep their
-  // Mutagen amount and the user's original hide-name preference; link every tx hash.
-  const legacyProofs: AviatorPublicPayout[] = (legacyRows ?? []).map((w) => ({
-    id: `ninja-turtle-${w.source_withdrawal_id}`,
-    name: w.hide_name ? "Anonymous Turtle" : (w.first_name || "Turtle Player"),
-    coins: Number(w.amount) || 0,
-    ton: Number(w.ton_amount) || 0,
-    wallet: shortWallet(w.address || ""),
-    tx_hash: w.tx_hash || null,
-    paid_at: w.paid_at,
-    source_app: "Ninja Turtle",
-    currency_label: "Mutagen",
-  }));
-  return [...aviatorProofs, ...mainProofs, ...legacyProofs]
-    .sort((x, y) => new Date(y.paid_at || 0).getTime() - new Date(x.paid_at || 0).getTime())
-    .slice(0, limit);
 }
 
 /** One line of the moving withdrawals ticker: a real withdrawal request. */
@@ -1453,4 +1402,184 @@ export async function creditAppTaskCoins(u: TgUser, coins: number): Promise<void
   const row = await ensureRow(u, cfg);
   const after = await creditCoins(u, row, (s) => ({ coins, state: s }));
   if (!after) throw new Error("Couldn't add the coins. Please try again.");
+}
+
+/* ---------- Crash game ---------- */
+
+/** HMAC message for the crash point. Players can check it: crash = f(HMAC-SHA256(seed, FAIR_MESSAGE)). */
+export const FAIR_MESSAGE = "lucky-pilot";
+
+export interface AviatorRound {
+  id: number;
+  hash: string;
+  startAt: number;
+  flyAt: number;
+  crashed: boolean;
+  crash: number | null;
+  crashAt: number | null;
+  seed: string | null;
+  nextAt: number | null;
+}
+export interface AviatorLiveBet { name: string; stake: number; mult: number | null; win: number; free: boolean }
+export interface AviatorMyBet { id: number; slot: 1 | 2; stake: number; free: boolean; auto: number | null; mult: number | null; win: number }
+export interface AviatorLive {
+  now: number;
+  round: AviatorRound;
+  history: Array<{ id: number; crash: number }>;
+  bets: AviatorLiveBet[];
+  mine: AviatorMyBet[];
+  coins: number;
+  freeUsed: boolean;
+  rain: { id: number; coinsEach: number; left: number; endsAt: number; caught: boolean } | null;
+}
+
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+function freshRound(cfg: AviatorConfig) {
+  const seed = randomBytes(32).toString("hex");
+  const hash = createHash("sha256").update(seed).digest("hex");
+  const hmac = createHmac("sha256", seed).update(FAIR_MESSAGE).digest("hex");
+  return { seed, hash, crash: crashFromHex(hmac, cfg.flight.payoutPct, cfg.flight.maxMultiplier) };
+}
+
+/** The current round, the last crash points, everyone's bets in it and this player's own. */
+export async function aviatorLive(u: TgUser): Promise<AviatorLive> {
+  return guard(async () => {
+    const { aviator: cfg } = await aviatorConfig();
+    await ensureRow(u, cfg);
+    const f = freshRound(cfg);
+    const r = (await sb("rpc/aviator_live", {
+      method: "POST",
+      body: { _tg: u.id, _seed: f.seed, _hash: f.hash, _crash: f.crash, _payout: cfg.flight.payoutPct, _bet_s: cfg.flight.betSeconds, _pause_s: cfg.flight.pauseSeconds },
+    })) as any;
+    return {
+      now: Number(r.now),
+      round: {
+        id: Number(r.round.id),
+        hash: String(r.round.hash),
+        startAt: Number(r.round.startAt),
+        flyAt: Number(r.round.flyAt),
+        crashed: r.round.crashed === true,
+        crash: num(r.round.crash),
+        crashAt: num(r.round.crashAt),
+        seed: r.round.seed ?? null,
+        nextAt: num(r.round.nextAt),
+      },
+      history: (r.history ?? []).map((h: any) => ({ id: Number(h.id), crash: Number(h.crash) })),
+      bets: (r.bets ?? []).slice(0, 100).map((b: any) => ({ name: String(b.name), stake: Number(b.stake), mult: num(b.mult), win: Number(b.win) || 0, free: b.free === true })),
+      mine: (r.mine ?? []).map((b: any) => ({ id: Number(b.id), slot: Number(b.slot) as 1 | 2, stake: Number(b.stake), free: b.free === true, auto: num(b.auto), mult: num(b.mult), win: Number(b.win) || 0 })),
+      coins: Math.max(0, Number(r.coins) || 0),
+      freeUsed: r.freeUsed === true,
+      rain: r.rain ? { id: Number(r.rain.id), coinsEach: Number(r.rain.coinsEach), left: Number(r.rain.left), endsAt: Number(r.rain.endsAt), caught: r.rain.caught === true } : null,
+    };
+  });
+}
+
+function cleanAuto(v: unknown): number | null {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.max(1.01, Math.min(100_000, Math.floor(n * 100) / 100));
+}
+
+export async function placeAviatorBet(u: TgUser, round: number, slot: 1 | 2, stakeRaw: number, autoRaw: number | null, free: boolean) {
+  return guard(async () => {
+    const { aviator: cfg } = await aviatorConfig();
+    if (!cfg.enabled) throw new Error("The game is closed right now.");
+    if (free && !cfg.freeBet.enabled) throw new Error("Free bets are off.");
+    await ensureRow(u, cfg);
+    const r = (await sb("rpc/aviator_place_bet", {
+      method: "POST",
+      body: {
+        _tg: u.id, _round: round, _slot: slot, _stake: Math.floor(Number(stakeRaw) || 0), _auto: cleanAuto(autoRaw), _free: free,
+        _min: cfg.flight.minBet, _max: cfg.flight.maxBet, _free_coins: cfg.freeBet.coins,
+      },
+    })) as any;
+    return { id: Number(r.id), coins: Number(r.coins) || 0 };
+  });
+}
+
+export async function cancelAviatorBet(u: TgUser, bet: number) {
+  return guard(async () => {
+    const r = (await sb("rpc/aviator_cancel_bet", { method: "POST", body: { _tg: u.id, _bet: bet } })) as any;
+    return { coins: Number(r.coins) || 0 };
+  });
+}
+
+export async function cashoutAviator(u: TgUser, bet: number) {
+  return guard(async () => {
+    const { aviator: cfg } = await aviatorConfig();
+    const r = (await sb("rpc/aviator_cashout", { method: "POST", body: { _tg: u.id, _bet: bet, _max_win: cfg.flight.maxWin } })) as any;
+    return { mult: Number(r.mult), win: Number(r.win) || 0, coins: Number(r.coins) || 0 };
+  });
+}
+
+export interface AviatorTopWin { name: string; stake: number; mult: number; win: number; round: number; at: number }
+
+export async function aviatorTopBoard(period: "day" | "week"): Promise<AviatorTopWin[]> {
+  return guard(async () => {
+    const now = new Date();
+    const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    if (period === "week") since.setUTCDate(since.getUTCDate() - ((since.getUTCDay() + 6) % 7));
+    const rows = (await sb("rpc/aviator_top", { method: "POST", body: { _since: since.toISOString(), _limit: 20 } })) as any[];
+    return (rows ?? []).map((x) => ({ name: String(x.name), stake: Number(x.stake), mult: Number(x.mult), win: Number(x.win), round: Number(x.round), at: Number(x.at) }));
+  });
+}
+
+export async function aviatorMyBets(u: TgUser) {
+  return guard(async () => {
+    const rows = (await sb("rpc/aviator_my_bets", { method: "POST", body: { _tg: u.id, _limit: 30 } })) as any[];
+    return (rows ?? []).map((b) => ({
+      id: Number(b.id), round: Number(b.round), slot: Number(b.slot), stake: Number(b.stake), free: b.free === true,
+      auto: num(b.auto), mult: num(b.mult), win: Number(b.win) || 0, crash: num(b.crash), at: Number(b.at),
+    }));
+  });
+}
+
+export async function aviatorRoundProof(round: number) {
+  return guard(async () => {
+    const r = (await sb("rpc/aviator_round_proof", { method: "POST", body: { _round: round } })) as any;
+    if (!r) throw new Error("Round not found.");
+    return { id: Number(r.id), hash: String(r.hash), payoutPct: Number(r.payoutPct), crash: num(r.crash), seed: r.seed ?? null, message: FAIR_MESSAGE };
+  });
+}
+
+export async function aviatorCashbackInfo(u: TgUser) {
+  return guard(async () => {
+    const { aviator: cfg } = await aviatorConfig();
+    if (!cfg.cashback.enabled) return { enabled: false, pct: 0, loss: 0, coins: 0, claimed: false, week: "" };
+    const r = (await sb("rpc/aviator_cashback_info", { method: "POST", body: { _tg: u.id, _pct: cfg.cashback.pct } })) as any;
+    return { enabled: true, pct: cfg.cashback.pct, loss: Number(r.loss) || 0, coins: Number(r.coins) || 0, claimed: r.claimed === true, week: String(r.week) };
+  });
+}
+
+export async function claimAviatorCashback(u: TgUser) {
+  return guard(async () => {
+    const { aviator: cfg } = await aviatorConfig();
+    if (!cfg.cashback.enabled) throw new Error("Cashback is off.");
+    const r = (await sb("rpc/aviator_claim_cashback", { method: "POST", body: { _tg: u.id, _pct: cfg.cashback.pct } })) as any;
+    return { coins: Number(r.coins) || 0, balance: Number(r.balance) || 0 };
+  });
+}
+
+export async function catchAviatorRain(u: TgUser, rain: number) {
+  return guard(async () => {
+    const r = (await sb("rpc/aviator_catch_rain", { method: "POST", body: { _tg: u.id, _rain: rain } })) as any;
+    return { coins: Number(r.coins) || 0, balance: Number(r.balance) || 0 };
+  });
+}
+
+export async function adminStartAviatorRain(coinsEach: number, players: number, minutes: number) {
+  return guard(async () => {
+    const id = await sb("rpc/aviator_start_rain", { method: "POST", body: { _each: Math.floor(coinsEach), _count: Math.floor(players), _minutes: Math.floor(minutes) } });
+    return { id: Number(id) };
+  });
+}
+
+export async function aviatorFlightStats(): Promise<Record<string, number> | null> {
+  try {
+    const r = (await sb("rpc/aviator_flight_stats", { method: "POST", body: {} })) as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(r ?? {}).map(([k, v]) => [k, Number(v) || 0]));
+  } catch {
+    return null;
+  }
 }

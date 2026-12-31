@@ -1,4 +1,4 @@
-// TapStar Aviator actions the browser can call. The server checks the login, the ad and the rules.
+// Aviator (Lucky Pilot) actions the browser can call. The server checks the login, the ad and the rules.
 import { createServerFn } from "@tanstack/react-start";
 import { AVIATOR_GAME_IDS, startParamOf, bonusLeft, playBonusLeft, playsLeftToday, sponsorLeft, aviatorAdNetworks, normalizeAviator, type AviatorChoice, type AviatorConfig, type AviatorGameId } from "./aviator";
 import type { AviatorAdProof, AviatorPlayerSort, AviatorPlayerView, AviatorWithdrawal } from "./aviator.server";
@@ -243,7 +243,8 @@ export const adminGetAviator = createServerFn({ method: "POST" })
     } catch (e) {
       dbError = e instanceof Error ? e.message : String(e);
     }
-    return { config: aviator, overview, dbError };
+    const flight = await s.aviatorFlightStats();
+    return { config: aviator, overview, dbError, flight };
   });
 
 export const adminAviatorTasks = createServerFn({ method: "POST" })
@@ -355,4 +356,103 @@ export const adminAviatorWithdrawForFn = createServerFn({ method: "POST" })
     await admin(data.passcode, data.initData);
     const { adminRequestAviatorWithdrawalFor } = await import("./aviator.server");
     return adminRequestAviatorWithdrawalFor(Number(data.tgId), Number(data.coins), String(data.wallet ?? ""));
+  });
+
+/* ---------- Crash game ---------- */
+
+const posInt = (v: unknown) => {
+  const n = Math.floor(Number(v));
+  if (!Number.isFinite(n) || n <= 0) throw new Error("Invalid number.");
+  return n;
+};
+
+export const aviatorLiveFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { initData: string }) => ({ initData: String(d?.initData ?? "") }))
+  .handler(async ({ data }) => {
+    const { aviatorLive } = await import("./aviator.server");
+    return aviatorLive(await user(data.initData));
+  });
+
+export const placeAviatorBetFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { initData: string; round: number; slot: 1 | 2; stake: number; auto: number | null; free: boolean }) => ({
+    initData: String(d?.initData ?? ""),
+    round: posInt(d?.round),
+    slot: (d?.slot === 2 ? 2 : 1) as 1 | 2,
+    stake: Math.floor(Number(d?.stake) || 0),
+    auto: d?.auto == null ? null : Number(d.auto),
+    free: d?.free === true,
+  }))
+  .handler(async ({ data }) => {
+    const { placeAviatorBet } = await import("./aviator.server");
+    return placeAviatorBet(await user(data.initData), data.round, data.slot, data.stake, data.auto, data.free);
+  });
+
+export const cancelAviatorBetFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { initData: string; bet: number }) => ({ initData: String(d?.initData ?? ""), bet: posInt(d?.bet) }))
+  .handler(async ({ data }) => {
+    const { cancelAviatorBet } = await import("./aviator.server");
+    return cancelAviatorBet(await user(data.initData), data.bet);
+  });
+
+export const cashoutAviatorFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { initData: string; bet: number }) => ({ initData: String(d?.initData ?? ""), bet: posInt(d?.bet) }))
+  .handler(async ({ data }) => {
+    const { cashoutAviator } = await import("./aviator.server");
+    return cashoutAviator(await user(data.initData), data.bet);
+  });
+
+export const aviatorTopFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { period: "day" | "week" }) => ({ period: d?.period === "week" ? ("week" as const) : ("day" as const) }))
+  .handler(async ({ data }) => {
+    const { aviatorTopBoard } = await import("./aviator.server");
+    return aviatorTopBoard(data.period);
+  });
+
+export const aviatorMyBetsFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { initData: string }) => ({ initData: String(d?.initData ?? "") }))
+  .handler(async ({ data }) => {
+    const { aviatorMyBets } = await import("./aviator.server");
+    return aviatorMyBets(await user(data.initData));
+  });
+
+export const aviatorRoundProofFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { round: number }) => ({ round: posInt(d?.round) }))
+  .handler(async ({ data }) => {
+    const { aviatorRoundProof } = await import("./aviator.server");
+    return aviatorRoundProof(data.round);
+  });
+
+export const aviatorCashbackFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { initData: string }) => ({ initData: String(d?.initData ?? "") }))
+  .handler(async ({ data }) => {
+    const { aviatorCashbackInfo } = await import("./aviator.server");
+    return aviatorCashbackInfo(await user(data.initData));
+  });
+
+export const claimAviatorCashbackFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { initData: string }) => ({ initData: String(d?.initData ?? "") }))
+  .handler(async ({ data }) => {
+    const { claimAviatorCashback } = await import("./aviator.server");
+    return claimAviatorCashback(await user(data.initData));
+  });
+
+export const catchAviatorRainFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { initData: string; rain: number }) => ({ initData: String(d?.initData ?? ""), rain: posInt(d?.rain) }))
+  .handler(async ({ data }) => {
+    const { catchAviatorRain } = await import("./aviator.server");
+    return catchAviatorRain(await user(data.initData), data.rain);
+  });
+
+export const adminStartAviatorRainFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { passcode: string; initData: string; coinsEach: number; players: number; minutes: number }) => ({
+    passcode: String(d?.passcode ?? ""),
+    initData: String(d?.initData ?? ""),
+    coinsEach: posInt(d?.coinsEach),
+    players: posInt(d?.players),
+    minutes: posInt(d?.minutes),
+  }))
+  .handler(async ({ data }) => {
+    await admin(data.passcode, data.initData);
+    const { adminStartAviatorRain } = await import("./aviator.server");
+    return adminStartAviatorRain(data.coinsEach, data.players, data.minutes);
   });
