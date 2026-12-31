@@ -183,6 +183,35 @@ export async function checkAdmin(_passcode: string, initData: string) {
   await requireAdmin(initData);
 }
 
+/**
+ * The Predictor bot is for TapStar admins only: a login from the Predictor bot (or the main
+ * TapStar bot) must belong to someone in the admins table.
+ */
+export async function requirePredictorAdmin(initData: string | undefined): Promise<TgUser> {
+  if (!initData || initData.startsWith("dev:")) throw new Error("Open the Predictor from its Telegram bot.");
+  const { isAdminTelegramId } = await import("./settings.server");
+  let u: TgUser | null = null;
+  try {
+    const { verifyInitData } = await import("./telegram.server");
+    const v = verifyInitData(initData);
+    u = { id: Number(v.user.id), username: v.user.username, first_name: v.user.first_name };
+  } catch {
+    u = null;
+  }
+  if (!u) {
+    const { aviator } = await readConfig();
+    const ids = [...new Set([cleanBotId(aviator?.predictorBotId), cleanBotId(env("PREDICTOR_BOT_ID"))].filter(Boolean))];
+    if (!ids.length) throw new Error("The Predictor bot isn't connected yet. Add its bot ID in Admin → Aviator.");
+    for (const id of ids) {
+      u = await verifyOtherBot(initData, id);
+      if (u) break;
+    }
+  }
+  if (!u || !Number.isSafeInteger(u.id) || u.id <= 0) throw new Error("Your Telegram login could not be verified. Close and reopen the app.");
+  if (!(await isAdminTelegramId(u.id))) throw new Error("Not authorized. The Predictor is for TapStar admins only.");
+  return u;
+}
+
 /* ---------- Telegram ---------- */
 
 /** Calls the main TapStar bot. */

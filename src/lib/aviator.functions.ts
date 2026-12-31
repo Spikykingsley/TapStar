@@ -24,7 +24,7 @@ export const getAviatorHome = createServerFn({ method: "POST" })
       monetagEnabled: !!nets.monetagZoneId,
       monetagZoneId: nets.monetagZoneId,
     };
-    const publicCfg = { ...aviator, botId: "", adsgramRewardKey: "", topup: { ...aviator.topup, wallet: "" } };
+    const publicCfg = { ...aviator, botId: "", predictorBotId: "", adsgramRewardKey: "", topup: { ...aviator.topup, wallet: "" } };
     const topupOpen = aviator.topup.enabled && !!s.aviatorTopupWallet(app, aviator);
     // Payout proofs everyone can see (also before signing in).
     let payouts: import("./aviator.server").AviatorPublicPayout[] = [];
@@ -455,4 +455,14 @@ export const adminStartAviatorRainFn = createServerFn({ method: "POST" })
     await admin(data.passcode, data.initData);
     const { adminStartAviatorRain } = await import("./aviator.server");
     return adminStartAviatorRain(data.coinsEach, data.players, data.minutes);
+  });
+
+/** Admin-only Predictor: the round in the air and the stop points of the next rounds. */
+export const getAviatorPredictor = createServerFn({ method: "POST" })
+  .inputValidator((d: { initData: string; count?: number }) => d)
+  .handler(async ({ data }) => {
+    const { requirePredictorAdmin } = await import("./aviator-host.server");
+    await requirePredictorAdmin(data.initData);
+    const s = await import("./aviator.server");
+    return s.aviatorPredictor(Math.min(10, Math.max(1, Math.floor(Number(data.count) || 5))));
   });

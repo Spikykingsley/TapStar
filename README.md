@@ -94,3 +94,14 @@ Lucky Pilot is an Aviator-style crash game space like Perfect Spin, Casino and A
 3. In Admin → Aviator, enter the bot ID and username, the TON wallet for top-ups, and the coin rates.
 4. Optional: set `AVIATOR_BOT_ID` as a server variable instead of entering the bot ID in Admin.
 
+
+## Lucky Pilot Predictor (admins only)
+
+An admin-only Mini App at `/predictor` that shows the stop point of the round in the air and of the next 5 or 10 rounds.
+Rounds are made ahead of time in `aviator_round_queue`, so the numbers are exact. Only Telegram accounts in the `admins` table can open it.
+
+1. Run `supabase/migrations/20261231100000_aviator_predictor.sql` after the Lucky Pilot migration.
+2. Create a bot in @BotFather, set its menu button URL to `https://<app>/predictor`.
+3. Put the number before the ":" of its token in **Admin → Aviator → Predictor bot ID** (or the `PREDICTOR_BOT_ID` env var). No token is needed.
+
+Don't share the predictions or use them to bet: that cheats your players.

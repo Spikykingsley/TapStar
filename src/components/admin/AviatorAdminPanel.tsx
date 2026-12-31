@@ -529,6 +529,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
   const patch = (p: Partial<AviatorConfig>) => setCfg({ ...cfg, ...p });
   const patchGame = (id: AviatorGameId, p: Partial<AviatorConfig["games"][AviatorGameId]>) => setCfg({ ...cfg, games: { ...cfg.games, [id]: { ...cfg.games[id], ...p } } });
   const appUrl = typeof window !== "undefined" ? `${window.location.origin}/aviator` : "/aviator";
+  const predictorUrl = typeof window !== "undefined" ? `${window.location.origin}/predictor` : "/predictor";
 
   const save = async () => {
     setBusy(true);
@@ -728,6 +729,14 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
           <div>
             <p className="text-sm font-semibold">Aviator bot username</p>
             <Input value={cfg.botUsername} placeholder="LuckyPilotBot" onChange={(e) => patch({ botUsername: e.target.value.replace(/^@/, "") })} />
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Predictor bot ID</p>
+            <p className="text-xs text-muted-foreground">Admin-only bot that shows the next rounds' stop points. Only people in TapStar's admin list can open it. The number before the ":" in its token.</p>
+            <Input value={cfg.predictorBotId} inputMode="numeric" placeholder="e.g. 7123456789" onChange={(e) => patch({ predictorBotId: cleanBotId(e.target.value.split(":")[0]) || e.target.value.replace(/\D/g, "") })} />
+            <button className="mt-1 flex items-center gap-1 break-all text-left font-mono text-xs text-primary" onClick={() => copy(predictorUrl)}>
+              {predictorUrl} <Copy className="h-3 w-3 shrink-0" />
+            </button>
           </div>
           <div>
             <p className="text-sm font-semibold">Mini App link for BotFather</p>

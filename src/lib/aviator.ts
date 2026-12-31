@@ -193,6 +193,8 @@ export interface AviatorConfig {
   botId: string;
   /** Aviator bot username without @, for links. */
   botUsername: string;
+  /** Numeric ID of the admin-only Predictor bot. Only TapStar admins can open it. */
+  predictorBotId: string;
   /** Players must watch an ad before each play. */
   requireAd: boolean;
   /** The ad only counts when the player taps inside it. */
@@ -254,6 +256,7 @@ export const DEFAULT_AVIATOR: AviatorConfig = {
   name: "Lucky Pilot",
   botId: "",
   botUsername: "",
+  predictorBotId: "",
   requireAd: true,
   requireAdClick: false,
   adsgramBlockId: "",
@@ -380,6 +383,7 @@ export function normalizeAviator(raw: unknown): AviatorConfig {
     name: String(r.name ?? "").trim().replace(/^tap\s*star\s*aviator$/i, "").slice(0, 40) || d.name,
     botId: cleanBotId(r.botId),
     botUsername: cleanBotUsername(r.botUsername),
+    predictorBotId: cleanBotId(r.predictorBotId),
     requireAd: typeof r.requireAd === "boolean" ? r.requireAd : d.requireAd,
     requireAdClick: typeof r.requireAdClick === "boolean" ? r.requireAdClick : d.requireAdClick,
     adsgramBlockId: cleanAdsgramRewardBlock(r.adsgramBlockId),
