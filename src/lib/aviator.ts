@@ -303,6 +303,8 @@ export interface AviatorConfig {
   minWithdrawCoins: number;
   withdrawEnabled: boolean;
   proofs: AviatorProofs;
+  /** Whether players can see the Top wins board in the flight screen. */
+  topWinsEnabled: boolean;
   topPrize: AviatorTopPrize;
   topup: AviatorTopup;
   referral: AviatorReferral;
@@ -386,6 +388,7 @@ export const DEFAULT_AVIATOR: AviatorConfig = {
   minWithdrawCoins: 500_000,
   withdrawEnabled: true,
   proofs: { enabled: true, showBanner: true, showPublic: true, showTicker: true, tickerUnitOn: false, tickerUnit: "MUT", channel: "", postToChannel: true },
+  topWinsEnabled: true,
   topPrize: { enabled: true, minStake: 300, maxStake: 100_000, payoutPct: 90, dailyLimit: 0 },
   topup: { enabled: true, coinsPerTon: 1_000_000, minTon: 0.1, wallet: "" },
   referral: { enabled: true, friendBonus: 500, activePlays: 10, activeBonus: 2000, topupPct: 5 },
@@ -497,6 +500,7 @@ export function normalizeAviator(raw: unknown): AviatorConfig {
       channel: cleanChannel(r.proofs?.channel),
       postToChannel: typeof r.proofs?.postToChannel === "boolean" ? r.proofs.postToChannel : d.proofs.postToChannel,
     },
+    topWinsEnabled: typeof r.topWinsEnabled === "boolean" ? r.topWinsEnabled : d.topWinsEnabled,
     topPrize: normalizeTopPrize(r.topPrize),
     topup: normalizeTopup(r.topup),
     referral: normalizeReferral(r.referral),
