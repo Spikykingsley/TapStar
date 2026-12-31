@@ -37,23 +37,27 @@ import {
 } from "@/lib/aviator";
 import { readWebSession } from "@/hooks/useTelegram";
 import { showAviatorAd, aviatorAdMessage, notConfirmedText, aviatorNetworks, type AviatorAdNetwork } from "@/components/aviator/aviatorAd";
-import { CardPick, AviatorDice, HiLo, Roulette, Slots } from "@/components/aviator/AviatorGames";
+import { AviatorPlay } from "@/components/aviator/AviatorPlay";
 import { PlayerWithdrawalOffers } from "@/components/ManualWithdrawalOffers";
 
 // Aviator: opened by its own Telegram bot (Mini App URL: https://<your-app>/aviator).
 export const Route = createFileRoute("/aviator")({
   head: () => ({
     meta: [
-      { title: "Lucky Verse Aviator" },
-      { property: "og:title", content: "Lucky Verse Aviator" },
-      { name: "twitter:title", content: "Lucky Verse Aviator" },
-      { name: "theme-color", content: "#040a08" },
-      { name: "description", content: "Play slots, roulette, Hi-Lo and more and win coins you can withdraw as TON." },
+      { title: "Lucky Pilot" },
+      { property: "og:title", content: "Lucky Pilot" },
+      { name: "twitter:title", content: "Lucky Pilot" },
+      { property: "og:description", content: "Bet, watch the plane climb and cash out before it flies away. Provably fair rounds, daily free bet and TON withdrawals." },
+      { property: "og:image", content: "/aviator/og.jpg" },
+      { name: "twitter:image", content: "/aviator/og.jpg" },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "theme-color", content: "#070b1a" },
+      { name: "description", content: "Bet, watch the plane climb and cash out before it flies away. Provably fair rounds, daily free bet and TON withdrawals." },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Rubik:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" },
     ],
   }),
   component: AviatorPage,
@@ -89,36 +93,57 @@ const STYLES = `
 .aviator-proof-flip { transform-origin: top center; animation: aviator-proof-flip .65s cubic-bezier(.2,.75,.25,1) both; }
 @media (prefers-reduced-motion: reduce) { .aviator-proof-flip { animation: none; } }
 
-/* ---- Lucky Verse look: obsidian, emerald felt and champagne gold ---- */
+/* ---- Lucky Pilot look: night sky navy, signal red and runway gold ---- */
 .lv-aviator {
-  --color-violet-50: #effaf5; --color-violet-100: #d9efe5; --color-violet-200: #b7dccb; --color-violet-300: #8cc4ac;
-  --color-violet-400: #4f9e80; --color-violet-500: #2b8063; --color-violet-600: #1c6650; --color-violet-700: #144e3e;
-  --color-violet-800: #0e3b2f; --color-violet-900: #0a2c23; --color-violet-950: #061c16;
-  --color-purple-900: #0a2c23; --color-purple-950: #061c16; --color-indigo-950: #061c16;
-  --color-fuchsia-400: #e2c27a; --color-fuchsia-500: #c9a24d; --color-fuchsia-600: #9c7a2e; --color-fuchsia-900: #3a2a0c; --color-fuchsia-950: #241a08;
-  --color-pink-300: #f0c9b1; --color-pink-400: #e0a98a; --color-pink-500: #c98b6b; --color-pink-600: #a96d50;
-  --color-amber-50: #fdf9ee; --color-amber-100: #faf0d4; --color-amber-200: #f2dfa8; --color-amber-300: #e7c776;
-  --color-amber-400: #d9ae52; --color-amber-500: #c4953b; --color-amber-600: #a5782a; --color-amber-700: #835e1f;
-  --color-yellow-100: #fcf5de; --color-yellow-200: #f6e7b4; --color-yellow-300: #efd78b; --color-yellow-400: #e3c164;
-  --color-orange-300: #dcb064; --color-orange-400: #c99a42; --color-orange-500: #b5822f; --color-orange-600: #956823;
+  --color-violet-50: #eef2ff; --color-violet-100: #dde3f7; --color-violet-200: #b9c2e3; --color-violet-300: #8f9bc9;
+  --color-violet-400: #5f6ca6; --color-violet-500: #44508a; --color-violet-600: #333e72; --color-violet-700: #262f5c;
+  --color-violet-800: #1c2550; --color-violet-900: #131a3d; --color-violet-950: #0b1026;
+  --color-purple-900: #131a3d; --color-purple-950: #0b1026; --color-indigo-950: #0b1026;
+  --color-fuchsia-400: #ff6b85; --color-fuchsia-500: #ff2d55; --color-fuchsia-600: #d61c42; --color-fuchsia-900: #4a0d1c; --color-fuchsia-950: #2a0610;
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background:
-    radial-gradient(120% 60% at 50% -10%, rgba(31, 138, 99, 0.28), transparent 60%),
-    radial-gradient(80% 50% at 100% 100%, rgba(201, 162, 77, 0.10), transparent 70%),
-    radial-gradient(70% 40% at 0% 70%, rgba(16, 92, 66, 0.18), transparent 70%),
-    #040a08;
+    radial-gradient(120% 55% at 50% -10%, rgba(64, 84, 190, 0.35), transparent 60%),
+    radial-gradient(80% 50% at 100% 100%, rgba(255, 45, 85, 0.10), transparent 70%),
+    #070b1a;
 }
-.lv-aviator .font-display { font-family: "Cinzel", Georgia, "Times New Roman", serif; font-weight: 700; letter-spacing: .02em; }
-.lv-felt {
+.lv-aviator .font-display { font-family: "Rubik", "Inter", sans-serif; font-weight: 800; letter-spacing: -.01em; }
+.lv-goldline { height: 1px; background: linear-gradient(90deg, transparent, rgba(255,45,85,.6), transparent); }
+.lv-gold-text { background: linear-gradient(180deg, #fff 0%, #ffd9a0 60%, #ff8a4c 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lp-stars {
   background-image:
-    radial-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
-    radial-gradient(rgba(0,0,0,.25) 1px, transparent 1px);
-  background-size: 3px 3px, 5px 5px;
-  background-position: 0 0, 1px 2px;
+    radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,.7), transparent 60%),
+    radial-gradient(1px 1px at 72% 12%, rgba(255,255,255,.6), transparent 60%),
+    radial-gradient(1.5px 1.5px at 38% 42%, rgba(255,255,255,.5), transparent 60%),
+    radial-gradient(1px 1px at 86% 56%, rgba(255,255,255,.55), transparent 60%),
+    radial-gradient(1px 1px at 24% 74%, rgba(255,255,255,.4), transparent 60%),
+    radial-gradient(1.5px 1.5px at 58% 84%, rgba(255,255,255,.45), transparent 60%),
+    radial-gradient(1px 1px at 92% 30%, rgba(255,255,255,.5), transparent 60%);
+  background-size: 260px 260px;
 }
-.lv-goldline { height: 1px; background: linear-gradient(90deg, transparent, rgba(231,199,118,.7), transparent); }
-.lv-gold-text { background: linear-gradient(180deg, #fff6d8 0%, #ecd08a 45%, #b98a2e 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.lv-aviator section, .lv-aviator nav > div { box-shadow: inset 0 1px 0 rgba(231,199,118,.08), 0 18px 50px rgba(0,0,0,.45); }
+.lp-sky {
+  background:
+    radial-gradient(90% 80% at 50% 120%, rgba(255,45,85,.18), transparent 60%),
+    radial-gradient(70% 60% at 0% 0%, rgba(80,110,255,.25), transparent 60%),
+    linear-gradient(180deg, #0e1640 0%, #0a0f2c 60%, #090c22 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 18px 50px rgba(0,0,0,.5);
+}
+.lp-glow { filter: drop-shadow(0 0 1.6px #ff2d55); }
+.lp-mult { text-shadow: 0 0 24px rgba(255,255,255,.35), 0 4px 0 rgba(0,0,0,.25); }
+@keyframes lp-bob { 0%,100% { transform: translate(-30%,-70%) rotate(-4deg) } 50% { transform: translate(-30%,-76%) rotate(-7deg) } }
+.lp-sky .lp-bob { animation: lp-bob 1.2s ease-in-out infinite; }
+@keyframes lp-bob2 { 0%,100% { transform: translateY(0) rotate(-6deg) } 50% { transform: translateY(-6px) rotate(-9deg) } }
+.lp-bob { animation: lp-bob2 1.4s ease-in-out infinite; }
+.lp-sky .flex .lp-bob { animation: lp-bob2 1.4s ease-in-out infinite; }
+@keyframes lp-flyaway { 0% { transform: translate(0,0) rotate(-10deg); opacity: 1 } 100% { transform: translate(160%,-160%) rotate(-24deg); opacity: 0 } }
+.lp-flyaway { animation: lp-flyaway .9s ease-in forwards; }
+@keyframes lp-pulse { 0%,100% { box-shadow: 0 8px 24px rgba(255,150,40,.45) } 50% { box-shadow: 0 8px 34px rgba(255,150,40,.85) } }
+.lp-pulse { animation: lp-pulse 1s ease-in-out infinite; }
+@keyframes lp-pop { 0% { transform: scale(.5); opacity: 0 } 70% { transform: scale(1.06) } 100% { transform: scale(1); opacity: 1 } }
+.lp-pop { animation: lp-pop .4s ease-out both; }
+@keyframes lp-draw { from { stroke-dasharray: 400; stroke-dashoffset: 400 } to { stroke-dasharray: 400; stroke-dashoffset: 0 } }
+.lp-draw { animation: lp-draw 1.6s ease-out infinite; }
+.lv-aviator section, .lv-aviator nav > div { box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 18px 50px rgba(0,0,0,.4); }
+@media (prefers-reduced-motion: reduce) { .lp-bob, .lp-pulse, .lp-draw, .lp-flyaway { animation: none !important; } }
 
 /* Loading screen */
 @keyframes lv-spin { to { transform: rotate(360deg) } }
@@ -141,30 +166,11 @@ function AviatorPage() {
   const [home, setHome] = useState<Home | null>(null);
   const [loadError, setLoadError] = useState("");
   const [tab, setTab] = useState<"play" | "tasks" | "friends" | "wallet">("play");
-  const [game, setGame] = useState<AviatorGameId>("scratch");
-  const [busy, setBusy] = useState(false);
-  const [win, setWin] = useState<AviatorResult | null>(null);
-  /** Which ad of the play is showing, when a play needs more than one. */
-  const [adStep, setAdStep] = useState<{ n: number; of: number } | null>(null);
   const [proofTab, setProofTab] = useState<"public" | "history">("public");
-  const [bonusBusy, setBonusBusy] = useState(false);
-  const [extraBusy, setExtraBusy] = useState(false);
-  /** Free (ads) or Top Prize (play with part of the balance). */
-  const [mode, setMode] = useState<"free" | "top">("free");
-  const [stakeText, setStakeText] = useState("");
-  /** What the last Top Prize play cost, for the result popup. */
-  const [lastStake, setLastStake] = useState<number | null>(null);
-  /** Server clock minus this phone's clock, so the ad countdown matches the server. */
-  const [clockSkew, setClockSkew] = useState(0);
-  /** Ticks every second while the ad cooldown is running, so the countdown moves. */
-  const [nowTick, setNowTick] = useState(() => Date.now());
 
   const load = useCallback(async (auth: string) => {
     try {
-      const asked = Date.now();
       const h = await getAviatorHome({ data: { initData: auth } });
-      const got = Date.now();
-      if (typeof h.serverNow === "number") setClockSkew(h.serverNow - Math.round((asked + got) / 2));
       setHome(h);
       setLoadError("");
     } catch (e) {
@@ -175,8 +181,10 @@ function AviatorPage() {
   useEffect(() => {
     const wa = (window as any).Telegram?.WebApp;
     try {
-      wa?.setHeaderColor?.("#061410");
-      wa?.setBackgroundColor?.("#040a08");
+      wa?.ready?.();
+      wa?.expand?.();
+      wa?.setHeaderColor?.("#070b1a");
+      wa?.setBackgroundColor?.("#070b1a");
     } catch {}
     const auth = login();
     setInitData(auth);
@@ -188,226 +196,13 @@ function AviatorPage() {
     if (!cfg?.name) return;
     document.title = cfg.name;
     try {
-      localStorage.setItem("lv-aviator-name", cfg.name);
+      localStorage.setItem("lp-name", cfg.name);
     } catch {}
   }, [cfg?.name]);
-  const enabledGames = useMemo(() => (cfg ? AVIATOR_GAME_IDS.filter((g) => cfg.games[g].enabled) : []), [cfg]);
-  useEffect(() => {
-    if (enabledGames.length && !enabledGames.includes(game)) setGame(enabledGames[0]!);
-  }, [enabledGames, game]);
 
-  const topOn = !!cfg?.topPrize.enabled && mode === "top";
-  /** Balance after a Top Prize win, shown once the animation ends. */
-  const pendingCoins = useRef<number | null>(null);
-  useEffect(() => {
-    if (!cfg) return;
-    if (!stakeText) setStakeText(String(cfg.topPrize.minStake));
-    if (!cfg.topPrize.enabled && mode === "top") setMode("free");
-  }, [cfg, stakeText, mode]);
-
-  const play = useCallback(
-    async (choice?: AviatorChoice): Promise<AviatorResult | null> => {
-      if (!home || !cfg || busy || !home.player) return null;
-      if (topOn) {
-        const stake = Math.floor(Number(stakeText) || 0);
-        if (stake < cfg.topPrize.minStake) {
-          toast.error(`The smallest amount is ${fmtCoins(cfg.topPrize.minStake)} coins.`);
-          return null;
-        }
-        if (stake > cfg.topPrize.maxStake) {
-          toast.error(`The biggest amount is ${fmtCoins(cfg.topPrize.maxStake)} coins.`);
-          return null;
-        }
-        if (stake > home.player.coins) {
-          toast.error("You don't have enough coins. Lower the amount or buy coins in Wallet.");
-          return null;
-        }
-        setBusy(true);
-        try {
-          const r = await playAviatorTopPrize({ data: { initData, game, stake, ...(choice ? { choice } : {}) } });
-          // Take the stake off at once; the win is added when the game finishes.
-          setHome((h) => (h && h.player ? { ...h, player: { ...r.player, coins: r.player.coins - r.win } } : h));
-          setLastStake(stake);
-          pendingCoins.current = r.player.coins;
-          return r.result as AviatorResult;
-        } catch (e) {
-          toast.error(errText(e));
-          return null;
-        } finally {
-          setBusy(false);
-        }
-      }
-      setLastStake(null);
-      setBusy(true);
-      type Proof = { provider: "none" } | { provider: "adsgram"; clicked?: boolean } | { provider: "monetag"; ymid: string };
-      // Sends one ad (or none) to the server, waiting while the ad network confirms it.
-      // Still unconfirmed after ~15s: the ad counts at the admin's percent (when that is on).
-      const send = async (ad: Proof) => {
-        for (let i = 0; i < 8; i++) {
-          const r = await playAviatorGame({ data: { initData, game, ...(choice ? { choice } : {}), ad } });
-          if (!r.pending) return r;
-          await wait(2000);
-        }
-        if (ad.provider !== "none") {
-          const r = await playAviatorGame({ data: { initData, game, ...(choice ? { choice } : {}), ad: { ...ad, unconfirmed: true } } });
-          if (!r.pending) return r;
-        }
-        return null;
-      };
-      const need = adsNeeded(cfg, game, home.ads.enabled);
-      try {
-        let left = adsLeft(cfg, home.player.state, game, home.ads.enabled);
-        let r: Awaited<ReturnType<typeof send>> = null;
-        if (left <= 0) {
-          r = await send({ provider: "none" });
-          if (!r) throw new Error("Please try again.");
-        }
-        while (left > 0) {
-          setAdStep({ n: need - left + 1, of: need });
-          const out = await showAviatorAd(home.ads, initData, cfg.requireAdClick);
-          if (out.result !== "ok") {
-            toast.error(aviatorAdMessage(out.result, undefined, "reason" in out ? out.reason : undefined));
-            return null;
-          }
-          r = await send(out.proof);
-          if (!r) {
-            toast.error(
-              notConfirmedText(out.proof.provider, cfg.requireAdClick),
-            );
-            return null;
-          }
-          const player = r.player;
-          setHome((h) => (h ? { ...h, player } : h));
-          if (r.needMore > 0) {
-            // Ads already watched are kept, even if the player stops here.
-            if (r.needMore < left) toast.success(`Ad ${need - r.needMore} of ${need} done. ${r.needMore} more to play!`);
-            left = r.needMore;
-            continue;
-          }
-          break;
-        }
-        if (!r || !("result" in r)) return null;
-        const done = r;
-        const pct = Number((done as { partialPct?: number }).partialPct) || 0;
-        if (pct) {
-          toast.info(`Your ad wasn't confirmed, so this play pays ${pct}% of the prize. Tap inside the ad next time for the full prize!`);
-        }
-        setHome((h) =>
-          h
-            ? {
-                ...h,
-                player: done.player,
-                playsLeft: h.playsLeft ? { ...h.playsLeft, [game]: h.playsLeft[game] === null ? null : Math.max(0, (h.playsLeft[game] ?? 0) - 1) } : h.playsLeft,
-              }
-            : h,
-        );
-        return done.result as AviatorResult;
-      } catch (e) {
-        toast.error(errText(e));
-        return null;
-      } finally {
-        setAdStep(null);
-        setBusy(false);
-      }
-    },
-    [home, cfg, busy, initData, game, topOn, stakeText],
-  );
-
-  /** Ad cooldown left (ms): shared by "Watch ads for coins" and "Game bonus", every network. */
-  const adCoolLeft = (at = Date.now()) => (cfg && home?.player ? adCooldownMs(cfg, home.player.state, at + clockSkew) : 0);
-  const adCool = adCoolLeft(nowTick);
-  useEffect(() => {
-    if (adCool <= 0) return;
-    const t = setInterval(() => setNowTick(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [adCool > 0]);
-  /** Stops the ad from opening while the cooldown runs. */
-  const coolingDown = () => {
-    const left = adCoolLeft();
-    if (left <= 0) return false;
-    setNowTick(Date.now());
-    toast.error(`Ad cooldown: please wait ${fmtCountdown(left)} before the next ad.`);
-    return true;
-  };
-
-  /** "Watch ads" button: one optional ad that pays coins. */
-  const watchForCoins = useCallback(async (net?: AviatorAdNetwork) => {
-    if (!home || !cfg || busy || bonusBusy || extraBusy || !home.player) return;
-    if (coolingDown()) return;
-    setBonusBusy(true);
-    try {
-      const out = await showAviatorAd(home.ads, initData, cfg.requireAdClick, net);
-      if (out.result !== "ok") {
-        toast.error(aviatorAdMessage(out.result, "Watch the whole ad to get your coins.", "reason" in out ? out.reason : undefined));
-        return;
-      }
-      for (let i = 0; i < 9; i++) {
-        // Last try: still unconfirmed, so the ad counts at the admin's percent.
-        const ad = i === 8 ? { ...out.proof, unconfirmed: true } : out.proof;
-        const r = await watchAviatorBonusAd({ data: { initData, ad } });
-        if (!r.pending) {
-          toast.success(r.partialPct ? `+${fmtCoins(r.coins)} coins (${r.partialPct}%). Tap inside the ad next time for the full reward!` : `+${fmtCoins(r.coins)} coins!`);
-          setHome((h) =>
-            h ? { ...h, player: r.player, bonusLeft: h.bonusLeft === null ? null : Math.max(0, h.bonusLeft - 1) } : h,
-          );
-          return;
-        }
-        await wait(2000);
-      }
-      toast.error(
-        notConfirmedText(out.proof.provider, cfg.requireAdClick),
-      );
-    } catch (e) {
-      toast.error(errText(e));
-    } finally {
-      setBonusBusy(false);
-    }
-  }, [home, cfg, busy, bonusBusy, extraBusy, initData, clockSkew]);
-
-  /** Game bonus: one optional ad for extra plays of the game the player is on. */
-  const watchForPlays = useCallback(async (net?: AviatorAdNetwork) => {
-    if (!home || !cfg || busy || bonusBusy || extraBusy || !home.player) return;
-    if (coolingDown()) return;
-    const g = game;
-    setExtraBusy(true);
-    try {
-      const out = await showAviatorAd(home.ads, initData, cfg.requireAdClick, net);
-      if (out.result !== "ok") {
-        toast.error(aviatorAdMessage(out.result, "Watch the whole ad to get your extra plays.", "reason" in out ? out.reason : undefined));
-        return;
-      }
-      for (let i = 0; i < 9; i++) {
-        const ad = i === 8 ? { ...out.proof, unconfirmed: true } : out.proof;
-        const r = await watchAviatorPlayBonus({ data: { initData, game: g, ad } });
-        if (!r.pending) {
-          toast.success(
-            r.partialPct
-              ? `+${r.plays} plays of ${AVIATOR_GAME_INFO[g].name} (${r.partialPct}%). Tap inside the ad next time for all of them!`
-              : `+${r.plays} plays of ${AVIATOR_GAME_INFO[g].name}!`,
-          );
-          setHome((h) =>
-            h
-              ? {
-                  ...h,
-                  player: r.player,
-                  playBonusLeft: h.playBonusLeft === null ? null : Math.max(0, h.playBonusLeft - 1),
-                  playsLeft: h.playsLeft && h.playsLeft[g] !== null ? { ...h.playsLeft, [g]: (h.playsLeft[g] ?? 0) + r.plays } : h.playsLeft,
-                }
-              : h,
-          );
-          return;
-        }
-        await wait(2000);
-      }
-      toast.error(
-        notConfirmedText(out.proof.provider, cfg.requireAdClick),
-      );
-    } catch (e) {
-      toast.error(errText(e));
-    } finally {
-      setExtraBusy(false);
-    }
-  }, [home, cfg, busy, bonusBusy, extraBusy, initData, game, clockSkew]);
+  const setCoins = useCallback((c: number) => {
+    setHome((h) => (h && h.player && h.player.coins !== c ? { ...h, player: { ...h.player, coins: c } } : h));
+  }, []);
 
   const openProofs = (t: "public" | "history") => {
     setProofTab(t);
@@ -417,19 +212,13 @@ function AviatorPage() {
 
   const coins = home?.player?.coins ?? 0;
   const ton = cfg ? coinsToTon(coins, cfg.coinsPerTon) : 0;
-  const playAds = cfg && home ? adsNeeded(cfg, game, home.ads.enabled) : 0;
-  const anyAds = !!cfg && !!home && cfg.requireAd && home.ads.enabled;
-  const showBonus = !!cfg && !!home?.player && cfg.adReward.enabled && home.ads.enabled;
-  const nets = home ? aviatorNetworks(home.ads) : [];
-  const showExtra = !!cfg && !!home?.player && cfg.playBonus.enabled && home.ads.enabled && (cfg.games[game]?.dailyLimit ?? 0) > 0;
   const appTaskCount = useAppTaskCount("aviator", initData);
-  const showTasks = appTaskCount > 0 || !!cfg && (cfg.tasks.some((t) => t.enabled && t.url) || (cfg.sponsor.enabled && !!cfg.sponsor.blockId && home?.ads.enabled !== false));
+  const showTasks = appTaskCount > 0 || (!!cfg && (cfg.tasks.some((t) => t.enabled && t.url) || (cfg.sponsor.enabled && !!cfg.sponsor.blockId && home?.ads.enabled !== false)));
 
   return (
     <div className="lv-aviator relative min-h-screen overflow-hidden text-white">
       <style>{STYLES}</style>
-      <div className="lv-felt pointer-events-none fixed inset-0 opacity-70" />
-      <div className="pointer-events-none fixed inset-x-0 top-0 h-40 bg-gradient-to-b from-black/50 to-transparent" />
+      <div className="lp-stars pointer-events-none fixed inset-0 opacity-60" />
 
       <div className="relative mx-auto flex min-h-screen max-w-md flex-col px-4 pb-28 pt-4">
         {!home && !loadError && <AviatorLoader />}
@@ -437,38 +226,26 @@ function AviatorPage() {
         {home && (
           <header className="lv-fade mb-3 flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
-              <AviatorChip className="h-10 w-10 shrink-0 drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]" />
+              <img src="/aviator/logo.webp" alt="" className="h-11 w-11 shrink-0 rounded-2xl border border-white/10 shadow-[0_6px_18px_rgba(255,45,85,0.35)]" />
               <div className="min-w-0">
-                <h1 className="lv-gold-text font-display text-[19px] leading-[1.05] tracking-[0.06em]">
-                  {(() => {
-                    const w = (cfg?.name ?? "").toUpperCase().split(" ");
-                    const tail = w.length > 1 ? w.pop() : "";
-                    return (
-                      <>
-                        <span className="block whitespace-nowrap">{w.join(" ")}</span>
-                        {tail && <span className="block text-[11px] tracking-[0.5em]">{tail}</span>}
-                      </>
-                    );
-                  })()}
-                </h1>
-                <p className="mt-1 text-[9px] font-semibold uppercase tracking-[0.28em] text-violet-200/70">{anyAds ? "Watch · Play · Win" : "Play · Win · Withdraw"}</p>
+                <h1 className="font-display truncate text-[21px] leading-none text-white">{cfg?.name}</h1>
+                <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.28em] text-slate-400">Bet · Fly · Cash out</p>
               </div>
             </div>
             {home?.player && (
               <button
                 onClick={() => setTab("wallet")}
-                className="shrink-0 rounded-2xl border border-amber-300/35 bg-gradient-to-b from-violet-900/90 to-black/80 px-3 py-1.5 text-right shadow-[inset_0_1px_0_rgba(231,199,118,0.25),0_6px_20px_rgba(0,0,0,0.5)]"
+                className="shrink-0 rounded-2xl border border-white/10 bg-[#0b1026]/90 px-3 py-1.5 text-right shadow-[0_6px_20px_rgba(0,0,0,0.5)]"
               >
-                <p className="flex items-center justify-end gap-1.5 font-display text-lg leading-tight text-amber-200">
+                <p className="flex items-center justify-end gap-1.5 font-display text-lg leading-tight text-amber-200 tabular-nums">
                   <AviatorChip className="h-5 w-5" />
                   {fmtCoins(coins)}
                 </p>
-                <p className="text-[10px] font-semibold tracking-wide text-violet-200/80">≈ {ton} TON</p>
+                <p className="text-[10px] font-semibold tracking-wide text-slate-400">≈ {ton} TON</p>
               </button>
             )}
           </header>
         )}
-        {home && <div className="lv-goldline -mx-4 mb-3" />}
 
         {home && cfg && cfg.proofs.enabled && cfg.proofs.showTicker && (
           <WithdrawTicker initial={home.proofs.ticker ?? []} minCoins={cfg.minWithdrawCoins} coinsPerTon={cfg.coinsPerTon} unit={cfg.proofs.tickerUnitOn ? cfg.proofs.tickerUnit : ""} />
@@ -485,179 +262,66 @@ function AviatorPage() {
         )}
 
         {home && cfg && !home.player && (
-          <div className="mt-6 space-y-4">
-            <section className="rounded-3xl border border-amber-300/30 bg-violet-950/60 p-5 text-center">
-              <div className="mb-3 inline-flex rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[10px] font-black tracking-[0.2em] text-amber-200">PUBLIC PREVIEW · DEMO MODE</div>
-              <p className="text-6xl">🎰</p>
-              <p className="mt-2 font-display text-2xl text-amber-300">{cfg.name}</p>
-              <p className="mt-2 text-sm text-violet-100/80">Explore the games and payout information without signing in. Demo visitors cannot play for rewards, create balances, deposit or withdraw.</p>
-              {cfg.botUsername && (
-                <a
-                  href={`https://t.me/${cfg.botUsername}`}
-                  className="mt-4 block rounded-2xl bg-gradient-to-b from-yellow-300 to-orange-500 py-3 font-display text-lg text-[#3b1600]"
-                >
-                  Open @{cfg.botUsername} in Telegram
-                </a>
-              )}
-            </section>
-            <section className="rounded-3xl border border-violet-400/25 bg-violet-950/50 p-4">
-              <h2 className="mb-3 font-display text-lg text-amber-200">Explore the games</h2>
-              <div className="grid grid-cols-2 gap-2">
-                {enabledGames.map((id) => (
-                  <div key={id} className="rounded-2xl border border-white/10 bg-white/5 p-3">
-                    <div className="text-2xl">{AVIATOR_GAME_INFO[id].emoji}</div>
-                    <div className="mt-1 text-sm font-bold text-violet-50">{AVIATOR_GAME_INFO[id].name}</div>
-                    <div className="mt-1 text-[10px] text-violet-200/70">Demo preview · Sign in through Telegram to play</div>
-                  </div>
-                ))}
+          <div className="mt-2 space-y-4">
+            <section className="relative overflow-hidden rounded-[28px] border border-white/10">
+              <img src="/aviator/sky.webp" alt="" className="h-52 w-full object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#070b1a] via-[#070b1a]/30 to-transparent" />
+              <div className="relative -mt-16 p-5 text-center">
+                <p className="font-display text-3xl text-white">{cfg.name}</p>
+                <p className="mt-2 text-sm text-slate-300">Bet, watch the plane climb and cash out before it flies away. Every round is provably fair.</p>
+                {cfg.botUsername ? (
+                  <a href={`https://t.me/${cfg.botUsername}`} className="mt-4 block rounded-2xl bg-gradient-to-b from-[#ff4d6a] to-[#c3132f] py-3 font-display text-lg text-white shadow-[0_10px_30px_rgba(255,45,85,0.35)]">
+                    Open @{cfg.botUsername} in Telegram
+                  </a>
+                ) : (
+                  <p className="mt-4 text-xs text-slate-500">Open this game from its Telegram bot to play.</p>
+                )}
               </div>
+            </section>
+            <section className="grid grid-cols-2 gap-2 rounded-[24px] border border-white/10 bg-[#0b1026]/80 p-3 text-xs">
+              {[
+                ["✈️", "Shared rounds", "Everyone flies the same plane"],
+                ["🎯", "Two bets", "Play safe and go big at once"],
+                ["🤖", "Auto cash out", "Set your target and relax"],
+                ["🛡️", "Provably fair", "Check any round yourself"],
+                ["🎁", "Daily free bet", "A free flight every day"],
+                ["💸", "Weekly cashback", "Part of your losses back"],
+              ].map(([i, t, d]) => (
+                <div key={t} className="rounded-2xl bg-white/[0.03] p-3">
+                  <p className="text-xl">{i}</p>
+                  <p className="mt-1 font-bold text-white">{t}</p>
+                  <p className="text-[10px] text-slate-400">{d}</p>
+                </div>
+              ))}
             </section>
           </div>
         )}
 
         {home && cfg && home.player && !cfg.enabled && (
-          <div className="mt-6 rounded-3xl border border-white/10 bg-violet-950/60 p-6 text-center">
-            <p className="text-5xl">🔧</p>
-            <p className="mt-2 font-display text-xl text-amber-300">We'll be right back</p>
-            <p className="text-sm text-violet-100/80">{cfg.name} is closed for a moment. Your coins are safe.</p>
+          <div className="mt-6 rounded-3xl border border-white/10 bg-[#0b1026]/80 p-6 text-center">
+            <p className="text-5xl">🛠️</p>
+            <p className="mt-2 font-display text-xl text-white">Back in a moment</p>
+            <p className="text-sm text-slate-400">{cfg.name} is closed for maintenance. Your coins are safe.</p>
           </div>
         )}
 
         {home && cfg && home.player && cfg.enabled && tab === "play" && (
           <>
-            <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {enabledGames.map((g) => (
-                <button
-                  key={g}
-                  onClick={() => !busy && setGame(g)}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-extrabold transition ${
-                    game === g
-                      ? "border-amber-300 bg-gradient-to-b from-amber-300 to-orange-500 text-[#3b1600] shadow-[0_0_16px_rgba(217,174,82,0.5)]"
-                      : "border-violet-400/30 bg-violet-900/50 text-violet-100"
-                  }`}
-                >
-                  <span>{AVIATOR_GAME_INFO[g].emoji}</span>
-                  {AVIATOR_GAME_INFO[g].name}
-                </button>
-              ))}
-            </div>
-
-            {enabledGames.length === 0 ? (
-              <p className="mt-10 text-center text-violet-100/80">No games are open right now. Please check back soon.</p>
-            ) : (
-              <section className="rounded-[28px] border border-violet-400/25 bg-gradient-to-b from-violet-900/50 to-[#07130f]/80 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.45)] backdrop-blur">
-                {cfg.topPrize.enabled && (
-                  <ModeSwitch mode={mode} busy={busy} anyAds={anyAds} onChange={setMode} />
-                )}
-                {topOn && (
-                  <StakePanel
-                    value={stakeText}
-                    onChange={setStakeText}
-                    min={cfg.topPrize.minStake}
-                    max={Math.min(cfg.topPrize.maxStake, Math.floor(coins))}
-                    hardMax={cfg.topPrize.maxStake}
-                    coins={coins}
-                    maxMult={topMaxMultiplier(cfg, game)}
-                    busy={busy}
-                    onBuy={() => setTab("wallet")}
-                  />
-                )}
-                <p className="mb-2 text-center text-sm text-violet-100/80">{topOn ? TOP_BLURB[game] : AVIATOR_GAME_INFO[game].blurb}</p>
-                {(() => {
-                  const need = topOn ? 0 : playAds;
-                  if (need === 0 || (need === 1 && !cfg.requireAdClick)) return <div className="mb-2" />;
-                  const watched = Math.min(need, home.player.state.ads?.[game] ?? 0);
-                  return (
-                    <div className="mb-4 rounded-2xl border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-center text-xs font-bold text-amber-100">
-                      {adStep
-                        ? `📺 Ad ${adStep.n} of ${adStep.of}…`
-                        : need > 1
-                          ? `📺 Watch ${need} ads to play${watched > 0 ? ` · ${watched} of ${need} watched` : ""}`
-                          : "📺 Watch an ad to play"}
-                      {cfg.requireAdClick && <span className="block font-semibold text-amber-200/90">👆 Monetag ads count only when you tap inside them</span>}
-                    </div>
-                  );
-                })()}
-                {(() => {
-                  const props = {
-                    config: cfg,
-                    play,
-                    busy,
-                    left: home.playsLeft?.[game] ?? null,
-                    adsNeeded: playAds,
-                    onDone: (r: AviatorResult) => {
-                      const after = pendingCoins.current;
-                      pendingCoins.current = null;
-                      if (after !== null) setHome((h) => (h && h.player ? { ...h, player: { ...h.player, coins: after } } : h));
-                      setWin(r);
-                    },
-                    ...(topOn
-                      ? {
-                          stake: Math.floor(Number(stakeText) || 0),
-                          left: cfg.topPrize.dailyLimit > 0 ? Math.max(0, cfg.topPrize.dailyLimit - topPlaysToday(home.player.state, home.day)) : null,
-                          adsNeeded: 0,
-                          fmt: (c: number) => fmtMult(topMultiplier(cfg, game, c)),
-                        }
-                      : {}),
-                  };
-                  switch (game) {
-                    case "wheel":
-                      return <Roulette key="wheel" {...props} />;
-                    case "dice":
-                      return <AviatorDice key="dice" {...props} />;
-                    case "scratch":
-                      return <Slots key="scratch" {...props} />;
-                    case "coin":
-                      return <HiLo key="coin" {...props} />;
-                    case "box":
-                      return <CardPick key="box" {...props} />;
-                  }
-                })()}
-              </section>
-            )}
-
-            {showExtra && enabledGames.length > 0 && (
-              <GameBonus
-                game={game}
-                plays={cfg.playBonus.playsPerAd}
-                playsLeft={home.playsLeft?.[game] ?? null}
-                left={home.playBonusLeft}
-                limit={cfg.playBonus.dailyAds}
-                nets={nets}
-                busy={extraBusy}
-                disabled={busy || bonusBusy}
-                cooldownMs={adCool}
-                onWatch={watchForPlays}
-              />
-            )}
-
-            {showBonus && (
-              <WatchAds
-                coinsEach={cfg.adReward.coins}
-                left={home.bonusLeft}
-                limit={cfg.adReward.dailyLimit}
-                nets={nets}
-                busy={bonusBusy}
-                disabled={busy || extraBusy}
-                cooldownMs={adCool}
-                onWatch={watchForCoins}
-              />
-            )}
-
+            <AviatorPlay config={cfg} initData={initData} onCoins={setCoins} onBuy={() => setTab("wallet")} />
             {showTasks && (
               <button
                 onClick={() => setTab("tasks")}
-                className="mt-4 flex w-full items-center justify-between rounded-[24px] border border-emerald-300/30 bg-gradient-to-r from-emerald-500/15 via-violet-950/60 to-teal-500/15 p-4 text-left"
+                className="mt-3 flex w-full items-center justify-between rounded-[24px] border border-emerald-300/25 bg-gradient-to-r from-emerald-500/15 to-[#0b1026] p-4 text-left"
               >
                 <span>
-                  <span className="block font-display text-lg text-emerald-200">✅ Tasks</span>
-                  <span className="block text-[11px] text-violet-100/80">Complete simple tasks and earn extra coins.</span>
+                  <span className="block font-display text-base text-emerald-200">✅ Tasks</span>
+                  <span className="block text-[11px] text-slate-400">Complete simple tasks and earn extra coins.</span>
                 </span>
-                <span className="rounded-2xl bg-emerald-400/20 px-3 py-2 font-display text-sm text-emerald-100">Open ›</span>
+                <span className="rounded-2xl bg-emerald-400/20 px-3 py-2 text-sm font-bold text-emerald-100">Open ›</span>
               </button>
             )}
             {home.proofs.showBanner && (
-              <div className="mt-4">
+              <div className="mt-3">
                 <ProofBanner url={home.proofs.channelUrl} onOpen={() => openProofs(home.proofs.showPublic ? "public" : "history")} />
               </div>
             )}
@@ -665,19 +329,19 @@ function AviatorPage() {
         )}
 
         {home && cfg && home.player && tab === "tasks" && (
-        <>
-          <AviatorTasks
-            config={cfg}
-            state={home.player.state}
-            sponsorOn={home.ads.enabled !== false}
-            sponsorLeft={home.sponsorLeft}
-            initData={initData}
-            onPlayer={(player, change) => setHome((h) => (h ? { ...h, player, ...(change ?? {}) } : h))}
-          />
-          <div className="mt-4">
-            <AppTasks space="aviator" initData={initData} onPaid={() => load(initData)} />
-          </div>
-        </>
+          <>
+            <AviatorTasks
+              config={cfg}
+              state={home.player.state}
+              sponsorOn={home.ads.enabled !== false}
+              sponsorLeft={home.sponsorLeft}
+              initData={initData}
+              onPlayer={(player, change) => setHome((h) => (h ? { ...h, player, ...(change ?? {}) } : h))}
+            />
+            <div className="mt-4">
+              <AppTasks space="aviator" initData={initData} onPaid={() => load(initData)} />
+            </div>
+          </>
         )}
 
         {home && cfg && home.player && tab === "friends" && <Friends home={home} />}
@@ -690,7 +354,7 @@ function AviatorPage() {
           <div className="mt-4 space-y-4">
             {home.proofs.showBanner && <ProofBanner url={home.proofs.channelUrl} />}
             {home.proofs.showPublic && (
-              <section className="rounded-[28px] border border-violet-400/25 bg-violet-950/50 p-5">
+              <section className="rounded-[28px] border border-white/10 bg-[#0b1026]/80 p-5">
                 <PublicPayouts list={home.proofs.payouts} url={home.proofs.channelUrl} coinsPerTon={cfg.coinsPerTon} />
               </section>
             )}
@@ -700,10 +364,10 @@ function AviatorPage() {
 
       {home?.player && (
         <nav className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md px-4 pb-[max(env(safe-area-inset-bottom),12px)]">
-          <div className={`grid ${["grid-cols-2", "grid-cols-2", "grid-cols-3", "grid-cols-4"][1 + Number(home.config.referral.enabled) + Number(showTasks)]} gap-1.5 rounded-3xl border border-violet-400/30 bg-[#061410]/95 p-2 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] backdrop-blur`}>
+          <div className={`grid ${["grid-cols-2", "grid-cols-2", "grid-cols-3", "grid-cols-4"][1 + Number(home.config.referral.enabled) + Number(showTasks)]} gap-1.5 rounded-3xl border border-white/10 bg-[#0b1026]/95 p-2 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] backdrop-blur`}>
             {(
               [
-                ["play", "🎰", "Play"],
+                ["play", "✈️", "Fly"],
                 ["tasks", "✅", "Tasks"],
                 ["friends", "👥", "Friends"],
                 ["wallet", "💎", "Wallet"],
@@ -711,22 +375,20 @@ function AviatorPage() {
             )
               .filter(([k]) => (k !== "friends" || home.config.referral.enabled) && (k !== "tasks" || showTasks))
               .map(([k, icon, label]) => (
-              <button
-                key={k}
-                onClick={() => !busy && setTab(k)}
-                className={`flex flex-col items-center rounded-2xl py-2 font-display text-sm leading-tight tracking-wide transition ${
-                  tab === k ? "bg-gradient-to-b from-amber-300 to-orange-500 text-[#3b1600]" : "text-violet-100"
-                }`}
-              >
-                <span className="text-lg leading-none">{icon}</span>
-                {label}
-              </button>
+                <button
+                  key={k}
+                  onClick={() => setTab(k)}
+                  className={`flex flex-col items-center rounded-2xl py-2 text-xs font-extrabold leading-tight tracking-wide transition ${
+                    tab === k ? "bg-gradient-to-b from-[#ff4d6a] to-[#c3132f] text-white shadow-[0_6px_18px_rgba(255,45,85,0.35)]" : "text-slate-400"
+                  }`}
+                >
+                  <span className="text-lg leading-none">{icon}</span>
+                  {label}
+                </button>
               ))}
           </div>
         </nav>
       )}
-
-      {win && <WinPopup result={win} stake={lastStake} onClose={() => setWin(null)} />}
     </div>
   );
 }
@@ -1623,71 +1285,28 @@ function Friends({ home }: { home: Home }) {
   );
 }
 
-const LOADER_SYMBOLS = ["🍒", "7️⃣", "💎", "🔔", "🍀", "👑", "🍋", "⭐"];
-const WHEEL_POCKETS = 24;
-
-/** Opening screen: a spinning roulette wheel, rolling slot reels and the aviator's name. */
+/** Opening screen: the plane climbing over a glowing runway line. */
 function AviatorLoader() {
   const [name, setName] = useState("");
   useEffect(() => {
     try {
-      setName(localStorage.getItem("lv-aviator-name") || "");
+      setName(localStorage.getItem("lp-name") || "");
     } catch {}
   }, []);
-  const words = (name || "Lucky Verse Aviator").toUpperCase().split(" ");
-  const last = words.length > 1 ? words.pop()! : "";
   return (
     <div className="fixed inset-0 z-30 flex flex-col items-center justify-center px-8" role="status" aria-live="polite">
-      <div className="relative h-52 w-52">
-        <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(231,199,118,0.25),transparent_65%)] blur-xl" />
-        <svg viewBox="0 0 200 200" className="lv-wheel absolute inset-0 drop-shadow-[0_10px_30px_rgba(0,0,0,0.7)]">
-          <circle cx="100" cy="100" r="98" fill="#b08327" />
-          <circle cx="100" cy="100" r="93" fill="#3a2a0c" />
-          {Array.from({ length: WHEEL_POCKETS }, (_, i) => {
-            const a0 = (i * 2 * Math.PI) / WHEEL_POCKETS - Math.PI / 2;
-            const a1 = ((i + 1) * 2 * Math.PI) / WHEEL_POCKETS - Math.PI / 2;
-            const r = 90;
-            const f = (v: number) => v.toFixed(2);
-            const d = `M100 100 L${f(100 + r * Math.cos(a0))} ${f(100 + r * Math.sin(a0))} A${r} ${r} 0 0 1 ${f(100 + r * Math.cos(a1))} ${f(100 + r * Math.sin(a1))}Z`;
-            const fill = i === 0 ? "#0f7a4f" : i % 2 ? "#9f1d24" : "#0d0f0e";
-            return <path key={i} d={d} fill={fill} stroke="#c9a24d" strokeWidth="0.8" />;
-          })}
-          <circle cx="100" cy="100" r="58" fill="#0a2c23" stroke="#e7c776" strokeWidth="2" />
-          {Array.from({ length: 8 }, (_, i) => (
-            <rect key={i} x="98" y="44" width="4" height="22" rx="2" fill="#e7c776" transform={`rotate(${i * 45} 100 100)`} />
-          ))}
+      <div className="relative h-40 w-64">
+        <div className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(255,45,85,0.28),transparent_65%)] blur-2xl" />
+        <svg viewBox="0 0 256 160" className="absolute inset-0">
+          <path d="M8 150 Q 150 145 240 20" fill="none" stroke="#ff2d55" strokeWidth="3" strokeLinecap="round" className="lp-draw lp-glow" />
         </svg>
-        <svg viewBox="0 0 200 200" className="lv-wheel-rev absolute inset-0">
-          <circle cx="100" cy="17" r="5" fill="#fffaf0" />
-        </svg>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <AviatorChip className="h-20 w-20 drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)]" />
-        </div>
+        <img src="/aviator/plane.webp" alt="" className="lp-bob absolute right-0 top-0 w-32" />
       </div>
-
-      <div className="lv-fade mt-8 text-center">
-        <p className="lv-gold-text font-display text-3xl leading-none tracking-[0.12em]">{words.join(" ")}</p>
-        {last && <p className="mt-2 font-display text-sm tracking-[0.6em] text-amber-200/80">{last}</p>}
+      <p className="lv-fade mt-6 font-display text-3xl text-white">{name || "Lucky Pilot"}</p>
+      <div className="mt-6 h-1 w-44 overflow-hidden rounded-full bg-white/10">
+        <div className="lv-bar h-full w-1/3 rounded-full bg-gradient-to-r from-transparent via-[#ff2d55] to-transparent" />
       </div>
-
-      <div className="mt-6 flex gap-2 rounded-2xl border border-amber-300/40 bg-black/50 p-2 shadow-[inset_0_2px_10px_rgba(0,0,0,0.8)]">
-        {[1, 2, 3].map((n) => (
-          <div key={n} className="h-12 w-12 overflow-hidden rounded-lg border border-amber-300/20 bg-gradient-to-b from-[#f7f1e1] via-white to-[#e8dcc0]">
-            <div className={`lv-reel lv-reel-${n} flex flex-col`}>
-              {[...LOADER_SYMBOLS, ...LOADER_SYMBOLS].map((sym, i) => (
-                <span key={i} className="flex h-12 w-12 shrink-0 items-center justify-center text-2xl">
-                  {LOADER_SYMBOLS[(i + n * 3) % LOADER_SYMBOLS.length] ?? sym}
-                </span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="mt-7 h-1 w-44 overflow-hidden rounded-full bg-white/10">
-        <div className="lv-bar h-full w-1/3 rounded-full bg-gradient-to-r from-transparent via-amber-300 to-transparent" />
-      </div>
-      <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.35em] text-violet-200/70">Preparing your table</p>
+      <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.35em] text-slate-400">Preparing for take-off</p>
     </div>
   );
 }
