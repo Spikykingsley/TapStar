@@ -51,8 +51,7 @@ import {
   topMaxMultiplier,
   type AviatorConfig,
   type AviatorGameId,
-  type AviatorPrize,
-} from "@/lib/aviator";
+  type AviatorPrize, planeArt } from "@/lib/aviator";
 
 function tgInit(): string {
   if (typeof window === "undefined") return "";
@@ -1316,6 +1315,7 @@ function PlanesEditor({ planes, payoutPct, onChange }: { planes: AviatorPlane[];
       {planes.map((p) => (
         <div key={p.id} className="space-y-2 rounded-xl border p-3">
           <div className="flex items-center gap-2">
+            <img src={planeArt(p.id).img} alt="" className="h-8 w-14 shrink-0 rounded-md bg-slate-900 object-contain p-0.5" />
             <Input className="w-14 text-center" value={p.emoji} onChange={(e) => set(p.id, { emoji: e.target.value.slice(0, 4) })} aria-label="Plane icon" />
             <Input value={p.name} onChange={(e) => set(p.id, { name: e.target.value.slice(0, 24) })} aria-label="Plane name" />
             <Switch checked={p.enabled} disabled={p.id === 1} onCheckedChange={(v) => set(p.id, { enabled: v })} aria-label="Plane on" />

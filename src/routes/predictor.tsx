@@ -1,3 +1,4 @@
+import { planeArt } from "@/lib/aviator";
 // Lucky Pilot Predictor: an admin-only Mini App, opened from its own Telegram bot.
 // It shows the round in the air and the stop points of the next rounds. TapStar admins only.
 import { createFileRoute } from "@tanstack/react-router";
@@ -114,7 +115,7 @@ function PredictorPage() {
                     view.track === p.id ? "bg-amber-300 text-black" : "text-white/70"
                   }`}
                 >
-                  <span>{p.emoji}</span>
+                  <img src={planeArt(p.id).img} alt="" className="h-5 w-auto shrink-0 object-contain" />
                   <span className="truncate">{p.name}</span>
                 </button>
               ))}
@@ -124,7 +125,8 @@ function PredictorPage() {
             const p = view.planes.find((x) => x.id === view.track);
             return p ? (
               <p className="text-center text-xs text-white/60">
-                {p.emoji} {p.name} · Difficulty: <b className="text-white">{DIFF_LABEL[p.difficulty]}</b>
+                <img src={planeArt(p.id).img} alt="" className="mr-1 inline h-4 w-auto align-middle" />
+                {p.name} · Difficulty: <b className="text-white">{DIFF_LABEL[p.difficulty]}</b>
               </p>
             ) : null;
           })()}

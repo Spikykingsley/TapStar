@@ -14,7 +14,7 @@ import {
   claimAviatorCashbackFn,
   catchAviatorRainFn,
 } from "@/lib/aviator.functions";
-import { crashFromHex, fmtCoins, fmtX, multAt, msToMult, type AviatorConfig } from "@/lib/aviator";
+import { crashFromHex, fmtCoins, fmtX, multAt, msToMult, type AviatorConfig, planeArt } from "@/lib/aviator";
 
 type Live = Awaited<ReturnType<typeof aviatorLiveFn>>;
 type MyBet = Live["mine"][number];
@@ -157,7 +157,7 @@ export function AviatorPlay({
     <div className="space-y-3">
       {live && live.history.length > 0 && <History items={live.history} onPick={setProofRound} />}
 
-      <Sky phase={phase} mult={mult} round={r ?? null} now={now} flightAt={shownAt} betSeconds={config.flight.betSeconds} />
+      <Sky track={track} phase={phase} mult={mult} round={r ?? null} now={now} flightAt={shownAt} betSeconds={config.flight.betSeconds} />
 
       {live?.rain && !live.rain.caught && live.rain.left > 0 && live.rain.endsAt > now && (
         <RainCard rain={live.rain} now={now} initData={initData} onDone={(c) => { onCoins(c); void poll(); }} />
@@ -249,6 +249,7 @@ function History({ items, onPick }: { items: Array<{ id: number; crash: number }
 /* ---------- The sky: curve, plane and multiplier ---------- */
 
 function Sky({
+  track,
   phase,
   mult,
   round,
@@ -256,6 +257,7 @@ function Sky({
   flightAt,
   betSeconds,
 }: {
+  track: number;
   phase: "loading" | "betting" | "flying" | "crashed";
   mult: number;
   round: Live["round"] | null;
@@ -265,6 +267,7 @@ function Sky({
   betSeconds: number;
 }) {
   // Plot: x = time (window grows with the flight), y = multiplier.
+  const art = planeArt(track);
   const W = 100;
   const H = 62;
   const flightMs = round && phase !== "betting" ? Math.max(0, Math.min(phase === "crashed" ? round.crashAt ?? flightAt : flightAt, round.crashAt ?? Infinity) - round.flyAt) : 0;
@@ -300,8 +303,8 @@ function Sky({
       <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
         <defs>
           <linearGradient id="lp-area" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="#ff2d55" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#ff2d55" stopOpacity="0" />
+            <stop offset="0%" stopColor={art.color} stopOpacity="0.45" />
+            <stop offset="100%" stopColor={art.color} stopOpacity="0" />
           </linearGradient>
         </defs>
         {[0.25, 0.5, 0.75].map((f) => (
@@ -310,26 +313,26 @@ function Sky({
         <line x1="6" x2={W} y1={H - 6} y2={H - 6} stroke="rgba(255,255,255,0.15)" strokeWidth="0.3" />
         <line x1="6" x2="6" y1="0" y2={H - 6} stroke="rgba(255,255,255,0.15)" strokeWidth="0.3" />
         {area && <path d={area} fill="url(#lp-area)" opacity={phase === "crashed" ? 0.35 : 1} />}
-        {line && <path d={line} fill="none" stroke={phase === "crashed" ? "#7f1d2d" : "#ff2d55"} strokeWidth="0.9" strokeLinecap="round" className={phase === "flying" ? "lp-glow" : ""} />}
+        {line && <path d={line} fill="none" stroke={phase === "crashed" ? "#4b2a3a" : art.color} strokeWidth="0.9" strokeLinecap="round" style={phase === "flying" ? { filter: `drop-shadow(0 0 1.6px ${art.color})` } : undefined} />}
       </svg>
 
       {phase === "flying" && (
         <img
-          src="/aviator/plane.webp"
+          src={art.img}
           alt=""
-          className="lp-bob pointer-events-none absolute w-[24%] -translate-x-[30%] -translate-y-[70%] drop-shadow-[0_6px_14px_rgba(255,45,85,0.45)]"
-          style={{ left: `${(px / W) * 100}%`, top: `${(py / H) * 100}%` }}
+          className="lp-bob pointer-events-none absolute w-[24%] -translate-x-[30%] -translate-y-[70%]"
+          style={{ left: `${(px / W) * 100}%`, top: `${(py / H) * 100}%`, filter: `drop-shadow(0 6px 14px ${art.glow})` }}
         />
       )}
       {phase === "crashed" && (
-        <img src="/aviator/plane.webp" alt="" className="lp-flyaway pointer-events-none absolute w-[24%]" style={{ left: "70%", top: "20%" }} />
+        <img src={art.img} alt="" className="lp-flyaway pointer-events-none absolute w-[24%]" style={{ left: "70%", top: "20%" }} />
       )}
 
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
         {phase === "loading" && <p className="animate-pulse text-sm font-bold text-slate-300">Connecting to the tower…</p>}
         {phase === "betting" && (
           <>
-            <img src="/aviator/plane.webp" alt="" className="lp-bob mb-2 w-[30%] opacity-95" />
+            <img src={art.img} alt="" className="lp-bob mb-2 w-[30%] opacity-95" />
             <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-300">Place your bets</p>
             <p className="mt-0.5 font-display text-3xl tabular-nums text-white">{(leftMs / 1000).toFixed(1)}s</p>
             <div className="mt-2 h-1.5 w-1/2 overflow-hidden rounded-full bg-white/10">

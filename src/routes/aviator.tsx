@@ -34,6 +34,7 @@ import {
   type AviatorChoice,
   type AviatorGameId,
   type AviatorResult,
+  planeArt,
 } from "@/lib/aviator";
 import { readWebSession } from "@/hooks/useTelegram";
 import { showAviatorAd, aviatorAdMessage, notConfirmedText, aviatorNetworks, type AviatorAdNetwork } from "@/components/aviator/aviatorAd";
@@ -1324,19 +1325,22 @@ function PlanePicker({ planes, value, onChange }: { planes: import("@/lib/aviato
   if (on.length < 2) return null;
   const current = on.some((p) => p.id === value) ? value : on[0]!.id;
   return (
-    <div className="mb-3 flex gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-black/30 p-1">
-      {on.map((p) => (
-        <button
-          key={p.id}
-          onClick={() => onChange(p.id)}
-          className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs font-extrabold transition ${
-            current === p.id ? "bg-gradient-to-b from-[#ff4d6a] to-[#c3132f] text-white shadow-[0_6px_18px_rgba(255,45,85,0.35)]" : "text-slate-300"
-          }`}
-        >
-          <span>{p.emoji}</span>
-          <span className="truncate">{p.name}</span>
-        </button>
-      ))}
+    <div className="mb-3 grid gap-1.5 rounded-2xl border border-white/10 bg-black/30 p-1" style={{ gridTemplateColumns: `repeat(${on.length}, minmax(0, 1fr))` }}>
+      {on.map((p) => {
+        const art = planeArt(p.id);
+        const active = current === p.id;
+        return (
+          <button
+            key={p.id}
+            onClick={() => onChange(p.id)}
+            className={`flex min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-extrabold leading-tight transition ${active ? "text-white" : "text-slate-400"}`}
+            style={active ? { background: `linear-gradient(to bottom, ${art.color}cc, ${art.color}55)`, boxShadow: `0 6px 18px ${art.glow}` } : undefined}
+          >
+            <img src={art.img} alt="" className={`h-6 w-auto object-contain ${active ? "" : "opacity-70"}`} />
+            <span className="w-full truncate text-center">{p.name}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

@@ -176,6 +176,15 @@ export interface AviatorPlane {
 
 export const MAX_PLANES = 4;
 
+/** Each plane slot has its own aircraft picture and colour, so the planes never look the same. */
+export const PLANE_ART: Record<number, { img: string; color: string; glow: string }> = {
+  1: { img: "/aviator/plane.webp", color: "#ff2d55", glow: "rgba(255,45,85,0.45)" },
+  2: { img: "/aviator/plane-2.webp", color: "#1e9bff", glow: "rgba(30,155,255,0.5)" },
+  3: { img: "/aviator/plane-3.webp", color: "#a855f7", glow: "rgba(168,85,247,0.5)" },
+  4: { img: "/aviator/plane-4.webp", color: "#ffb300", glow: "rgba(255,179,0,0.5)" },
+};
+export const planeArt = (id: number) => PLANE_ART[id] ?? PLANE_ART[1]!;
+
 export const DEFAULT_PLANES: AviatorPlane[] = [
   { id: 1, name: "Lucky Pilot", emoji: "✈️", enabled: true, difficulty: "normal" },
   { id: 2, name: "Jet Rush", emoji: "🛩️", enabled: true, difficulty: "normal" },
