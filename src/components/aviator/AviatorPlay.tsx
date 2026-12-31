@@ -53,6 +53,8 @@ export function AviatorPlay({
   const safe = useRef<{ id: number; at: number }>({ id: 0, at: 0 });
   const [now, setNow] = useState(() => Date.now());
   const [list, setList] = useState<"all" | "mine" | "top">("all");
+  const topWinsEnabled = config.topWinsEnabled !== false;
+  useEffect(() => { if (!topWinsEnabled && list === "top") setList("all"); }, [topWinsEnabled, list]);
   const [bigWin, setBigWin] = useState<{ win: number; mult: number } | null>(null);
   const liveRef = useRef<Live | null>(null);
 
@@ -205,7 +207,7 @@ export function AviatorPlay({
             [
               ["all", "All bets"],
               ["mine", "My bets"],
-              ["top", "Top wins"],
+              ...(topWinsEnabled ? [["top", "Top wins"] as const] : []),
             ] as const
           ).map(([k, label]) => (
             <button key={k} onClick={() => setList(k)} className={`rounded-xl py-2 transition ${list === k ? "bg-[#1c2550] text-white" : "text-slate-400"}`}>
@@ -215,7 +217,7 @@ export function AviatorPlay({
         </div>
         {list === "all" && <AllBets bets={live?.bets ?? []} mult={mult} phase={phase} />}
         {list === "mine" && <MyBets initData={initData} roundKey={r?.id ?? 0} />}
-        {list === "top" && <TopWins />}
+        {list === "top" && topWinsEnabled && <TopWins />}
       </section>
 
       {bigWin && <BigWin {...bigWin} onClose={() => setBigWin(null)} />}
