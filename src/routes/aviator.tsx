@@ -39,6 +39,7 @@ import {
 import { readWebSession } from "@/hooks/useTelegram";
 import { showAviatorAd, aviatorAdMessage, notConfirmedText, aviatorNetworks, type AviatorAdNetwork } from "@/components/aviator/aviatorAd";
 import { AviatorPlay } from "@/components/aviator/AviatorPlay";
+import { PlayerWithdrawalOffers } from "@/components/ManualWithdrawalOffers";
 
 // Aviator: opened by its own Telegram bot (Mini App URL: https://<your-app>/aviator).
 export const Route = createFileRoute("/aviator")({
@@ -635,6 +636,7 @@ function Wallet({
 
   return (
     <div className="space-y-4">
+      <PlayerWithdrawalOffers initData={initData} app="aviator" />
       {home.proofs.showBanner && <ProofBanner url={home.proofs.channelUrl} onOpen={() => document.getElementById("aviator-proofs")?.scrollIntoView({ behavior: "smooth" })} />}
       <section className="rounded-[28px] bg-gradient-to-br from-amber-300 via-pink-500 to-violet-600 p-[3px]">
         <div className="rounded-[25px] bg-[#0a1f18] p-5 text-center">
