@@ -46,6 +46,12 @@ import {
   type AviatorTask,
   coinsToTon,
   fmtCoins,
+  fmtCount,
+  tonToUnits,
+  unitsToTon,
+  setAviatorUnits,
+  BET_GAME_IDS,
+  BET_GAME_INFO,
   fmtMult,
   normalizeAviator,
   topMaxMultiplier,
@@ -79,6 +85,25 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 const num = (v: string) => Math.max(0, Math.floor(Number(v) || 0));
 
+/** An amount typed as TON with a point (0.2, 1.2, 5.2), saved as whole units. */
+function TonInput({ value, onChange, min = 0, placeholder, ariaLabel }: { value: number; onChange: (units: number) => void; min?: number; placeholder?: string; ariaLabel?: string }) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <Input
+      aria-label={ariaLabel}
+      inputMode="decimal"
+      placeholder={placeholder}
+      value={text ?? String(unitsToTon(value))}
+      onChange={(e) => {
+        const t = e.target.value.replace(",", ".").replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
+        setText(t);
+        onChange(Math.max(min, tonToUnits(t)));
+      }}
+      onBlur={() => setText(null)}
+    />
+  );
+}
+
 function PrizeTable({ list, onChange, symbols, fixed, multipliers }: { list: AviatorPrize[]; onChange: (l: AviatorPrize[]) => void; symbols?: string[]; fixed?: boolean; multipliers?: boolean }) {
   const total = list.reduce((t, p) => t + p.weight, 0) || 1;
   const columns = multipliers ? "grid-cols-[1.5rem_1fr_1fr_1fr_2.5rem]" : "grid-cols-[2rem_1fr_1fr_3rem_2rem]";
@@ -86,14 +111,14 @@ function PrizeTable({ list, onChange, symbols, fixed, multipliers }: { list: Avi
     <div className="space-y-1.5">
       {multipliers && <p className="text-xs text-muted-foreground">Top Prize multiplier: enter a fixed value for a roulette pocket, or leave 0 to calculate it automatically.</p>}
       <div className={`grid ${columns} gap-2 text-[11px] text-muted-foreground`}>
-        <span>#</span><span>Coins</span><span>Weight</span>
+        <span>#</span><span>TON</span><span>Weight</span>
         {multipliers ? <span>Top ×</span> : <span>Chance</span>}
         <span />
       </div>
       {list.map((p, i) => (
         <div key={i} className={`grid ${columns} items-center gap-2`}>
           <span className="text-sm">{symbols?.[i] ?? i + 1}</span>
-          <Input value={p.coins} inputMode="numeric" onChange={(e) => onChange(list.map((x, j) => (j === i ? { ...x, coins: num(e.target.value) } : x)))} />
+          <TonInput value={p.coins} onChange={(coins) => onChange(list.map((x, j) => (j === i ? { ...x, coins } : x)))} />
           <Input value={p.weight} inputMode="numeric" onChange={(e) => onChange(list.map((x, j) => (j === i ? { ...x, weight: num(e.target.value) } : x)))} />
           {multipliers ? (
             <Input aria-label={`Pocket ${i + 1} fixed Top Prize multiplier`} value={p.topMultiplier ?? 0} inputMode="decimal" onChange={(e) => onChange(list.map((x, j) => (j === i ? { ...x, topMultiplier: Math.max(0, Number(e.target.value) || 0) || undefined } : x)))} />
@@ -116,7 +141,7 @@ type Players = Awaited<ReturnType<typeof adminAviatorPlayersList>>;
 type Detail = Awaited<ReturnType<typeof adminAviatorPlayerInfo>>;
 
 const GAME_LABEL = (g: string) =>
-  g === "bonus" ? "📺 Watch ads (coins)" : g in AVIATOR_GAME_INFO ? `${AVIATOR_GAME_INFO[g as AviatorGameId].emoji} ${AVIATOR_GAME_INFO[g as AviatorGameId].name}` : g;
+  g === "bonus" ? "📺 Watch ads (TON)" : g in AVIATOR_GAME_INFO ? `${AVIATOR_GAME_INFO[g as AviatorGameId].emoji} ${AVIATOR_GAME_INFO[g as AviatorGameId].name}` : g;
 
 const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : "—");
 
@@ -168,13 +193,13 @@ function AviatorWithdrawFor({ passcode, onErr, cfg, onDone }: { passcode: string
   };
 
   const submit = async () => {
-    const n = Math.floor(Number(coins));
+    const n = tonToUnits(coins);
     const ton = coinsToTon(n, cfg.coinsPerTon);
-    if (!window.confirm(`Request ${fmtCoins(n)} coins = ${ton} TON for ${who?.name || `player ${tgId}`}? The coins come off their balance now.`)) return;
+    if (!window.confirm(`Request ${ton} TON for ${who?.name || `player ${tgId}`}? It comes off their balance now.`)) return;
     setBusy(true);
     try {
       const r = await adminAviatorWithdrawForFn({ data: { passcode, initData: tgInit(), tgId: Number(tgId), coins: n, wallet } });
-      toast.success(`Withdrawal of ${r.ton} TON for ${r.name} is waiting below. They have ${fmtCoins(r.left)} coins left.`);
+      toast.success(`Withdrawal of ${r.ton} TON for ${r.name} is waiting below. They have ${fmtCoins(r.left)} TON left.`);
       setCoins("");
       setWho((w) => (w ? { ...w, coins: r.left } : w));
       onDone();
@@ -185,7 +210,7 @@ function AviatorWithdrawFor({ passcode, onErr, cfg, onDone }: { passcode: string
     }
   };
 
-  const n = Math.floor(Number(coins)) || 0;
+  const n = tonToUnits(coins);
   return (
     <Panel>
       <h3 className="mb-1 font-display text-lg">TapStar players & withdrawals</h3>
@@ -209,7 +234,7 @@ function AviatorWithdrawFor({ passcode, onErr, cfg, onDone }: { passcode: string
                   {p.name} {p.username && <span className="font-normal text-muted-foreground">@{p.username}</span>}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  <code>{p.tg_id}</code> · {p.inAviator ? `In Aviator · ${fmtCoins(p.aviatorCoins)} coins` : "Not in Aviator yet"}
+                  <code>{p.tg_id}</code> · {p.inAviator ? `In Aviator · ${fmtCoins(p.aviatorCoins)} TON` : "Not in Aviator yet"}
                 </p>
               </div>
               {p.inAviator ? (
@@ -242,7 +267,7 @@ function AviatorWithdrawFor({ passcode, onErr, cfg, onDone }: { passcode: string
           <p className="text-xs text-muted-foreground">
             {who.inAviator ? (
               <>
-                {who.name} · <b>{fmtCoins(who.coins)} coins</b> = {coinsToTon(who.coins, cfg.coinsPerTon)} TON
+                {who.name} · <b>{fmtCoins(who.coins)} TON</b>
               </>
             ) : (
               "This player isn't in Lucky Pilot yet. Add them first."
@@ -250,15 +275,14 @@ function AviatorWithdrawFor({ passcode, onErr, cfg, onDone }: { passcode: string
           </p>
         )}
         <div className="flex gap-2">
-          <Input placeholder={`Coins (min ${fmtCoins(cfg.minWithdrawCoins)})`} inputMode="numeric" value={coins} onChange={(e) => setCoins(e.target.value.replace(/\D/g, ""))} />
+          <Input placeholder={`TON (min ${fmtCoins(cfg.minWithdrawCoins)})`} inputMode="decimal" value={coins} onChange={(e) => setCoins(e.target.value.replace(",", ".").replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1"))} />
           {who?.inAviator && (
-            <Button size="sm" variant="secondary" onClick={() => setCoins(String(Math.floor(who.coins)))}>
+            <Button size="sm" variant="secondary" onClick={() => setCoins(String(unitsToTon(who.coins)))}>
               Max
             </Button>
           )}
         </div>
         <Input placeholder="TON wallet address" value={wallet} onChange={(e) => setWallet(e.target.value.trim())} />
-        {n > 0 && <p className="text-xs text-muted-foreground">= {coinsToTon(n, cfg.coinsPerTon)} TON</p>}
         <Button className="w-full" disabled={busy || !tgId || !n || !wallet || who?.inAviator === false} onClick={submit}>
           Request withdrawal
         </Button>
@@ -315,7 +339,7 @@ function AviatorPlayers({ passcode, onErr, cfg }: { passcode: string; onErr: (e:
     ["newest", "Newest"],
     ["oldest", "Oldest"],
     ["active", "Last active"],
-    ["coins", "Most coins"],
+    ["coins", "Most TON"],
     ["name", "A–Z"],
   ];
 
@@ -370,7 +394,7 @@ function AviatorPlayers({ passcode, onErr, cfg }: { passcode: string; onErr: (e:
                   <span className="min-w-0 truncate font-semibold">
                     {p.name} {p.username && <span className="text-muted-foreground">@{p.username}</span>}
                   </span>
-                  <span className="shrink-0 font-bold">🪙 {fmtCoins(p.coins)}</span>
+                  <span className="shrink-0 font-bold">🪙 {fmtCoins(p.coins)} TON</span>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
                   <span>
@@ -427,14 +451,14 @@ function AviatorPlayers({ passcode, onErr, cfg }: { passcode: string; onErr: (e:
                         />
                       </div>
                       <div className="grid grid-cols-2 gap-2">
-                        <div className="rounded-lg bg-muted/40 p-2">Balance: <b>{fmtCoins(detail.player.coins)}</b> (≈ {coinsToTon(detail.player.coins, cfg.coinsPerTon)} TON)</div>
+                        <div className="rounded-lg bg-muted/40 p-2">Balance: <b>{fmtCoins(detail.player.coins)} TON</b></div>
                         <div className="rounded-lg bg-muted/40 p-2">Won in total: <b>{fmtCoins(detail.player.totalWon)}</b></div>
                         <div className="rounded-lg bg-muted/40 p-2">Withdrawn: <b>{fmtCoins(detail.player.totalWithdrawn)}</b></div>
-                        <div className="rounded-lg bg-muted/40 p-2">Plays in total: <b>{fmtCoins(detail.player.totalPlays)}</b></div>
-                        <div className="rounded-lg bg-muted/40 p-2">Ads watched: <b>{fmtCoins(detail.ads.total)}{detail.ads.capped ? "+" : ""}</b> · 24h: <b>{detail.ads.today}</b></div>
-                        <div className="rounded-lg bg-muted/40 p-2">Watch ads for coins today: <b>{detail.player.bonusToday}</b></div>
+                        <div className="rounded-lg bg-muted/40 p-2">Plays in total: <b>{fmtCount(detail.player.totalPlays)}</b></div>
+                        <div className="rounded-lg bg-muted/40 p-2">Ads watched: <b>{fmtCount(detail.ads.total)}{detail.ads.capped ? "+" : ""}</b> · 24h: <b>{detail.ads.today}</b></div>
+                        <div className="rounded-lg bg-muted/40 p-2">Watch ads for TON today: <b>{detail.player.bonusToday}</b></div>
                         <div className="col-span-2 rounded-lg bg-muted/40 p-2">
-                          🏆 Top Prize: <b>{fmtCoins(detail.player.topPlays)}</b> plays · played <b>{fmtCoins(detail.player.topStaked)}</b> · won <b>{fmtCoins(detail.player.topWon)}</b>
+                          🏆 Top Prize: <b>{fmtCount(detail.player.topPlays)}</b> plays · played <b>{fmtCoins(detail.player.topStaked)}</b> · won <b>{fmtCoins(detail.player.topWon)}</b>
                         </div>
                         <div className="rounded-lg bg-muted/40 p-2">Joined: {when(detail.player.joined)}</div>
                         <div className="rounded-lg bg-muted/40 p-2">Last active: {when(detail.player.lastSeen)}</div>
@@ -481,7 +505,7 @@ function AviatorPlayers({ passcode, onErr, cfg }: { passcode: string; onErr: (e:
                             {detail.withdrawals.map((w) => (
                               <li key={w.id} className="flex justify-between">
                                 <span>
-                                  {Number(w.ton)} TON · {fmtCoins(Number(w.coins))} coins
+                                  {Number(w.ton)} TON
                                 </span>
                                 <span className="uppercase text-muted-foreground">{w.status}</span>
                               </li>
@@ -515,6 +539,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
   const load = async (f: Filter = filter) => {
     try {
       const d = await adminGetAviator({ data: { passcode, initData: tgInit(), status: f } });
+      setAviatorUnits(d.config.coinsPerTon);
       setData(d);
       setCfg((c) => c ?? normalizeAviator(d.config));
     } catch (e) {
@@ -564,7 +589,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
           post: action === "reject" ? undefined : (postFor[id] ?? cfg.proofs.postToChannel),
         },
       });
-      toast.success(action === "reject" ? "Rejected, coins returned to the player" : "Marked as paid");
+      toast.success(action === "reject" ? "Rejected, TON returned to the player" : "Marked as paid");
       await load();
     } catch (e) {
       onErr(e);
@@ -576,8 +601,8 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
   const adjust = async () => {
     setBusy(true);
     try {
-      const r = await adminAviatorAdjust({ data: { passcode, initData: tgInit(), tgId: Number(adjId), delta: Math.trunc(Number(adjAmt)) } });
-      toast.success(`${r.name} now has ${fmtCoins(r.coins)} coins`);
+      const r = await adminAviatorAdjust({ data: { passcode, initData: tgInit(), tgId: Number(adjId), delta: (adjAmt.trim().startsWith("-") ? -1 : 1) * tonToUnits(adjAmt.replace("-", "")) } });
+      toast.success(`${r.name} now has ${fmtCoins(r.coins)} TON`);
       setAdjAmt("");
     } catch (e) {
       onErr(e);
@@ -608,17 +633,17 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
         ) : (
           st && (
             <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-              <div className="rounded-lg bg-muted/40 p-2">👥 Players: <b>{fmtCoins(st["players"] ?? 0)}</b></div>
-              <div className="rounded-lg bg-muted/40 p-2">🔥 Active 24h: <b>{fmtCoins(st["active_today"] ?? 0)}</b></div>
-              <div className="rounded-lg bg-muted/40 p-2">📺 Ads 24h: <b>{fmtCoins(st["ads_today"] ?? 0)}</b></div>
-              <div className="rounded-lg bg-muted/40 p-2">🪙 Coins held: <b>{fmtCoins(st["coins_held"] ?? 0)}</b> (≈ {coinsToTon(Number(st["coins_held"] ?? 0), cfg.coinsPerTon)} TON)</div>
+              <div className="rounded-lg bg-muted/40 p-2">👥 Players: <b>{fmtCount(st["players"] ?? 0)}</b></div>
+              <div className="rounded-lg bg-muted/40 p-2">🔥 Active 24h: <b>{fmtCount(st["active_today"] ?? 0)}</b></div>
+              <div className="rounded-lg bg-muted/40 p-2">📺 Ads 24h: <b>{fmtCount(st["ads_today"] ?? 0)}</b></div>
+              <div className="rounded-lg bg-muted/40 p-2">🪙 TON held by players: <b>{fmtCoins(st["coins_held"] ?? 0)} TON</b></div>
               <div className="rounded-lg bg-muted/40 p-2">⏳ Waiting: <b>{st["pending"] ?? 0}</b> ({Number(st["pending_ton"] ?? 0)} TON)</div>
               <div className="rounded-lg bg-muted/40 p-2">✅ Paid: <b>{Number(st["paid_ton"] ?? 0)} TON</b></div>
               <div className="rounded-lg bg-muted/40 p-2">💎 Bought: <b>{Number(st["deposit_ton"] ?? 0)} TON</b> ({Number(st["deposits_today"] ?? 0)} today)</div>
               {data.overview?.referrals ? (
                 <div className="col-span-2 rounded-lg bg-muted/40 p-2">
-                  👥 Invites: <b>{fmtCoins(data.overview.referrals.invited)}</b> joined · <b>{fmtCoins(data.overview.referrals.active)}</b> active ·{" "}
-                  <b>{fmtCoins(data.overview.referrals.paid_coins)}</b> coins paid ({fmtCoins(data.overview.referrals.topup_coins)} from top-ups)
+                  👥 Invites: <b>{fmtCount(data.overview.referrals.invited)}</b> joined · <b>{fmtCount(data.overview.referrals.active)}</b> active ·{" "}
+                  <b>{fmtCoins(data.overview.referrals.paid_coins)}</b> TON paid ({fmtCoins(data.overview.referrals.topup_coins)} from top-ups)
                 </div>
               ) : (
                 <div className="col-span-2 rounded-lg bg-amber-500/15 p-2 text-xs">
@@ -665,7 +690,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
                   {w.first_name || "Player"} {w.username ? `@${w.username}` : ""} · <code>{w.tg_id}</code>
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {fmtCoins(Number(w.coins))} coins · {new Date(w.created_at).toLocaleString()}
+                  {Number(w.ton)} TON · {new Date(w.created_at).toLocaleString()}
                 </p>
                 <button className="flex items-center gap-1 break-all text-left font-mono text-xs text-primary" onClick={() => copy(w.wallet)}>
                   {w.wallet} <Copy className="h-3 w-3 shrink-0" />
@@ -698,7 +723,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
                       </Button>
                     </div>
                     <Button size="sm" variant="destructive" className="w-full" disabled={busy} onClick={() => decide(w.id, "reject")}>
-                      Reject & return coins
+                      Reject & return TON
                     </Button>
                   </div>
                 )}
@@ -755,8 +780,8 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
           <AviatorAdNetworks cfg={cfg} patch={patch} />
           <div className="grid grid-cols-1 gap-3">
             <div>
-              <p className="text-sm font-semibold">Welcome coins</p>
-              <Input value={cfg.welcomeBonus} inputMode="numeric" onChange={(e) => patch({ welcomeBonus: num(e.target.value) })} />
+              <p className="text-sm font-semibold">Welcome bonus (TON)</p>
+              <TonInput value={cfg.welcomeBonus} onChange={(welcomeBonus) => patch({ welcomeBonus })} />
             </div>
           </div>
         </div>
@@ -764,19 +789,16 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
 
       <Panel>
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-display text-lg">💎 Buy coins with TON</h3>
+          <h3 className="font-display text-lg">💎 TON top-ups</h3>
           <Switch checked={cfg.topup.enabled} onCheckedChange={(enabled) => patch({ topup: { ...cfg.topup, enabled } })} />
         </div>
         <p className="mb-3 text-xs text-muted-foreground">
-          Players pay TON from their wallet in Wallet → Buy coins. The coins are added on their own once the payment shows on the TON blockchain.
+          Players pay TON from their wallet in Wallet → Top up TON. The TON is added to their balance on its own once the payment shows on the TON blockchain.
         </p>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <p className="text-sm font-semibold">Coins for 1 TON</p>
-            <Input value={cfg.topup.coinsPerTon} inputMode="numeric" onChange={(e) => patch({ topup: { ...cfg.topup, coinsPerTon: Math.max(1, num(e.target.value)) } })} />
-            {cfg.topup.coinsPerTon > cfg.coinsPerTon && (
-              <p className="text-xs text-amber-600">Players get more coins per TON than withdrawals pay out ({fmtCoins(cfg.coinsPerTon)}).</p>
-            )}
+            <p className="text-sm font-semibold">Rate</p>
+            <p className="mt-2 text-sm text-muted-foreground">1 TON paid = 1 TON in the balance</p>
           </div>
           <div>
             <p className="text-sm font-semibold">Minimum TON</p>
@@ -798,7 +820,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
                     {d.first_name || "Player"} {d.username ? `@${d.username}` : ""} · <code>{d.tg_id}</code>
                   </span>
                   <span className="text-right">
-                    <b>{Number(d.ton)} TON</b> → {fmtCoins(Number(d.coins))}
+                    <b>{Number(d.ton)} TON</b>
                     {d.tx_hash && (
                       <a className="ml-1 underline" href={`https://tonviewer.com/transaction/${d.tx_hash}`} target="_blank" rel="noreferrer">
                         tx
@@ -813,17 +835,16 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
       </Panel>
 
       <Panel>
-        <h3 className="mb-3 font-display text-lg">Coins & withdrawals</h3>
+        <h3 className="mb-3 font-display text-lg">TON & withdrawals</h3>
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-sm font-semibold">Coins = 1 TON</p>
-              <Input value={cfg.coinsPerTon} inputMode="numeric" onChange={(e) => patch({ coinsPerTon: Math.max(1, num(e.target.value)) })} />
+              <p className="text-sm font-semibold">Rate</p>
+              <p className="mt-2 text-sm text-muted-foreground">1 coin = 1 TON</p>
             </div>
             <div>
-              <p className="text-sm font-semibold">Minimum withdrawal (coins)</p>
-              <Input value={cfg.minWithdrawCoins} inputMode="numeric" onChange={(e) => patch({ minWithdrawCoins: Math.max(1, num(e.target.value)) })} />
-              <p className="text-xs text-muted-foreground">= {coinsToTon(cfg.minWithdrawCoins, cfg.coinsPerTon)} TON</p>
+              <p className="text-sm font-semibold">Minimum withdrawal (TON)</p>
+              <TonInput value={cfg.minWithdrawCoins} min={1} onChange={(minWithdrawCoins) => patch({ minWithdrawCoins })} />
             </div>
           </div>
           <Row label="Withdrawals open">
@@ -843,8 +864,8 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
           )}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-sm font-semibold">Friend's join bonus (coins)</p>
-              <Input value={cfg.referral.friendBonus} inputMode="numeric" onChange={(e) => patch({ referral: { ...cfg.referral, friendBonus: num(e.target.value) } })} />
+              <p className="text-sm font-semibold">Friend's join bonus (TON)</p>
+              <TonInput value={cfg.referral.friendBonus} onChange={(friendBonus) => patch({ referral: { ...cfg.referral, friendBonus } })} />
               <p className="text-xs text-muted-foreground">On top of the welcome bonus. 0 = none.</p>
             </div>
             <div>
@@ -852,14 +873,14 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
               <Input value={cfg.referral.activePlays} inputMode="numeric" onChange={(e) => patch({ referral: { ...cfg.referral, activePlays: Math.max(1, num(e.target.value)) } })} />
             </div>
             <div>
-              <p className="text-sm font-semibold">Inviter gets per active friend (coins)</p>
-              <Input value={cfg.referral.activeBonus} inputMode="numeric" onChange={(e) => patch({ referral: { ...cfg.referral, activeBonus: num(e.target.value) } })} />
+              <p className="text-sm font-semibold">Inviter gets per active friend (TON)</p>
+              <TonInput value={cfg.referral.activeBonus} onChange={(activeBonus) => patch({ referral: { ...cfg.referral, activeBonus } })} />
               <p className="text-xs text-muted-foreground">Paid once per friend. 0 = none.</p>
             </div>
             <div>
               <p className="text-sm font-semibold">Inviter's share of friend's top-ups (%)</p>
               <Input value={cfg.referral.topupPct} inputMode="numeric" onChange={(e) => patch({ referral: { ...cfg.referral, topupPct: Math.min(50, num(e.target.value)) } })} />
-              <p className="text-xs text-muted-foreground">Of the coins the friend buys with TON. Max 50%. 0 = none.</p>
+              <p className="text-xs text-muted-foreground">Of the TON the friend tops up. Max 50%. 0 = none.</p>
             </div>
           </div>
         </div>
@@ -920,7 +941,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
       <Panel>
         <h3 className="mb-1 font-display text-lg">✈️ Flight</h3>
         <p className="mb-3 text-xs text-muted-foreground">
-          Every round the server picks a crash point at random. With payback {cfg.flight.payoutPct}%, players get back {cfg.flight.payoutPct} of every 100 coins bet over time, whatever multiplier they cash out at. You keep {(100 - cfg.flight.payoutPct).toFixed(1)}%.
+          Every round the server picks a crash point at random. With payback {cfg.flight.payoutPct}%, players get back {cfg.flight.payoutPct} of every 100 TON bet over time, whatever multiplier they cash out at. You keep {(100 - cfg.flight.payoutPct).toFixed(1)}%.
         </p>
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -932,18 +953,16 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
             <Input value={cfg.flight.maxMultiplier} inputMode="numeric" onChange={(e) => patch({ flight: { ...cfg.flight, maxMultiplier: num(e.target.value) } })} />
           </div>
           <div>
-            <p className="text-sm font-semibold">Smallest bet</p>
-            <Input value={cfg.flight.minBet} inputMode="numeric" onChange={(e) => patch({ flight: { ...cfg.flight, minBet: Math.max(1, num(e.target.value)) } })} />
+            <p className="text-sm font-semibold">Smallest bet (TON)</p>
+            <TonInput ariaLabel="Smallest bet in TON" value={cfg.flight.minBet} min={1} onChange={(minBet) => patch({ flight: { ...cfg.flight, minBet } })} />
           </div>
           <div>
-            <p className="text-sm font-semibold">Biggest bet (0 = no limit)</p>
-            <Input value={cfg.flight.maxBet} inputMode="numeric" onChange={(e) => patch({ flight: { ...cfg.flight, maxBet: num(e.target.value) } })} />
-            <p className="text-xs text-muted-foreground">= {coinsToTon(cfg.flight.maxBet, cfg.coinsPerTon)} TON</p>
+            <p className="text-sm font-semibold">Biggest bet in TON (0 = no limit)</p>
+            <TonInput value={cfg.flight.maxBet} onChange={(maxBet) => patch({ flight: { ...cfg.flight, maxBet } })} />
           </div>
           <div>
-            <p className="text-sm font-semibold">Biggest win per bet (0 = no limit)</p>
-            <Input value={cfg.flight.maxWin} inputMode="numeric" onChange={(e) => patch({ flight: { ...cfg.flight, maxWin: num(e.target.value) } })} />
-            <p className="text-xs text-muted-foreground">= {coinsToTon(cfg.flight.maxWin, cfg.coinsPerTon)} TON</p>
+            <p className="text-sm font-semibold">Biggest win per bet in TON (0 = no limit)</p>
+            <TonInput value={cfg.flight.maxWin} onChange={(maxWin) => patch({ flight: { ...cfg.flight, maxWin } })} />
           </div>
           <div>
             <p className="text-sm font-semibold">Betting time (seconds)</p>
@@ -961,8 +980,8 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
         />
         {data.flight && (
           <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <div className="rounded-lg bg-muted/40 p-2">🛫 Rounds today: <b>{fmtCoins(data.flight["rounds_today"] ?? 0)}</b></div>
-            <div className="rounded-lg bg-muted/40 p-2">🎟️ Bets today: <b>{fmtCoins(data.flight["bets_today"] ?? 0)}</b> ({fmtCoins(data.flight["free_today"] ?? 0)} free)</div>
+            <div className="rounded-lg bg-muted/40 p-2">🛫 Rounds today: <b>{fmtCount(data.flight["rounds_today"] ?? 0)}</b></div>
+            <div className="rounded-lg bg-muted/40 p-2">🎟️ Bets today: <b>{fmtCount(data.flight["bets_today"] ?? 0)}</b> ({fmtCount(data.flight["free_today"] ?? 0)} free)</div>
             <div className="rounded-lg bg-muted/40 p-2">💰 Bet today: <b>{fmtCoins(data.flight["staked_today"] ?? 0)}</b></div>
             <div className="rounded-lg bg-muted/40 p-2">🏅 Won today: <b>{fmtCoins(data.flight["won_today"] ?? 0)}</b></div>
             <div className="col-span-2 rounded-lg bg-muted/40 p-2">
@@ -974,13 +993,60 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
       </Panel>
 
       <Panel>
+        <h3 className="mb-1 font-display text-lg">🎮 Games tab</h3>
+        <p className="mb-3 text-xs text-muted-foreground">
+          The six bet games players find under 🎮 Games. Amounts are TON with a point, e.g. 0.2, 1.2 or 5.2. Payback is the long-run share of bets paid back.
+        </p>
+        <div className="space-y-3">
+          {BET_GAME_IDS.map((id) => {
+            const g = cfg.betGames[id];
+            const set = (p: Partial<typeof g>) => patch({ betGames: { ...cfg.betGames, [id]: { ...g, ...p } } });
+            return (
+              <div key={id} className="rounded-xl border border-border p-3">
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="font-semibold">
+                    {BET_GAME_INFO[id].emoji} {BET_GAME_INFO[id].name}
+                  </p>
+                  <Switch checked={g.enabled} onCheckedChange={(enabled) => set({ enabled })} />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <p className="text-xs font-semibold">Smallest bet (TON)</p>
+                    <TonInput value={g.minBet} min={1} onChange={(minBet) => set({ minBet })} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold">Biggest bet (TON, 0 = none)</p>
+                    <TonInput value={g.maxBet} onChange={(maxBet) => set({ maxBet })} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold">Payback %</p>
+                    <Input value={g.payoutPct} inputMode="decimal" onChange={(e) => set({ payoutPct: Math.min(99, Math.max(50, Number(e.target.value) || 0)) })} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold">Biggest win (TON, 0 = none)</p>
+                    <TonInput value={g.maxWin} onChange={(maxWin) => set({ maxWin })} />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {data.games && (
+          <p className="mt-3 rounded-lg bg-muted/40 p-2 text-xs">
+            📊 All games: <b>{fmtCount(data.games.plays)}</b> plays · <b>{fmtCoins(data.games.staked)} TON</b> bet · <b>{fmtCoins(data.games.won)} TON</b> won · kept{" "}
+            <b>{fmtCoins(data.games.staked - data.games.won)} TON</b> · {fmtCount(data.games.running)} games running now
+          </p>
+        )}
+      </Panel>
+
+      <Panel>
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-display text-lg">🎁 Daily free bet</h3>
           <Switch checked={cfg.freeBet.enabled} onCheckedChange={(enabled) => patch({ freeBet: { ...cfg.freeBet, enabled } })} />
         </div>
         <p className="mb-2 text-xs text-muted-foreground">One free bet per player each day (UTC). They keep only what it wins above the stake.</p>
-        <p className="text-sm font-semibold">Free bet size (coins)</p>
-        <Input value={cfg.freeBet.coins} inputMode="numeric" onChange={(e) => patch({ freeBet: { ...cfg.freeBet, coins: num(e.target.value) } })} />
+        <p className="text-sm font-semibold">Free bet size (TON)</p>
+        <TonInput value={cfg.freeBet.coins} onChange={(coins) => patch({ freeBet: { ...cfg.freeBet, coins } })} />
       </Panel>
 
       <Panel>
@@ -1000,10 +1066,10 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
       </Button>
 
       <Panel>
-        <h3 className="mb-2 font-display text-lg">Add or remove coins</h3>
+        <h3 className="mb-2 font-display text-lg">Add or remove TON</h3>
         <div className="flex gap-2">
           <Input placeholder="Telegram ID" inputMode="numeric" value={adjId} onChange={(e) => setAdjId(e.target.value.replace(/\D/g, ""))} />
-          <Input placeholder="+500 or -500" value={adjAmt} onChange={(e) => setAdjAmt(e.target.value.replace(/[^0-9-]/g, ""))} />
+          <Input placeholder="+1.5 or -0.2 TON" inputMode="decimal" value={adjAmt} onChange={(e) => setAdjAmt(e.target.value.replace(",", ".").replace(/[^0-9.-]/g, ""))} />
           <Button size="sm" disabled={busy || !adjId || !adjAmt} onClick={adjust}>
             Apply
           </Button>
@@ -1156,7 +1222,7 @@ function AviatorTasksAdmin({
                     <option value="link">🔗 Open link</option>
                     <option value="channel">📢 Join Telegram channel</option>
                   </select>
-                  <Input value={t.coins} inputMode="numeric" placeholder="Coins" onChange={(e) => setTask(i, { coins: num(e.target.value) })} />
+                  <TonInput value={t.coins} placeholder="TON" onChange={(coins) => setTask(i, { coins })} />
                 </div>
                 <Input value={t.url} placeholder={t.kind === "channel" ? "https://t.me/yourchannel" : "https://…"} onChange={(e) => setTask(i, { url: e.target.value })} />
                 {t.kind === "channel" && (
@@ -1240,8 +1306,8 @@ function AviatorTasksAdmin({
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <p className="text-sm font-semibold">Coins per task</p>
-              <Input value={cfg.sponsor.coins} inputMode="numeric" onChange={(e) => patch({ sponsor: { ...cfg.sponsor, coins: num(e.target.value) } })} />
+              <p className="text-sm font-semibold">TON per task</p>
+              <TonInput value={cfg.sponsor.coins} onChange={(coins) => patch({ sponsor: { ...cfg.sponsor, coins } })} />
             </div>
             <div>
               <p className="text-sm font-semibold">Tasks per day (0 = no limit)</p>
@@ -1263,7 +1329,7 @@ function RainAdmin({ passcode, onErr, cfg, patch }: { passcode: string; onErr: (
   const r = cfg.rain;
   const start = async () => {
     const total = r.coinsEach * r.players;
-    if (!window.confirm(`Start a coin rain: ${fmtCoins(r.coinsEach)} coins each for the first ${r.players} players (up to ${fmtCoins(total)} coins) for ${r.minutes} min?`)) return;
+    if (!window.confirm(`Start a coin rain: ${fmtCoins(r.coinsEach)} TON each for the first ${r.players} players (up to ${fmtCoins(total)} TON) for ${r.minutes} min?`)) return;
     setBusy(true);
     try {
       await adminStartAviatorRainFn({ data: { passcode, initData: tgInit(), coinsEach: r.coinsEach, players: r.players, minutes: r.minutes } });
@@ -1283,8 +1349,8 @@ function RainAdmin({ passcode, onErr, cfg, patch }: { passcode: string; onErr: (
       <p className="mb-3 text-xs text-muted-foreground">Start a rain whenever you like: everyone playing sees a "Catch" button, and the first players to tap it get the coins.</p>
       <div className="grid grid-cols-3 gap-2">
         <div>
-          <p className="text-xs font-semibold">Coins each</p>
-          <Input value={r.coinsEach} inputMode="numeric" onChange={(e) => patch({ rain: { ...r, coinsEach: Math.max(1, num(e.target.value)) } })} />
+          <p className="text-xs font-semibold">TON each</p>
+          <TonInput value={r.coinsEach} min={1} onChange={(coinsEach) => patch({ rain: { ...r, coinsEach } })} />
         </div>
         <div>
           <p className="text-xs font-semibold">Players</p>
@@ -1296,7 +1362,7 @@ function RainAdmin({ passcode, onErr, cfg, patch }: { passcode: string; onErr: (
         </div>
       </div>
       <Button className="mt-3 w-full" variant="secondary" disabled={busy || !r.enabled} onClick={start}>
-        Start coin rain now ({fmtCoins(r.coinsEach * r.players)} coins)
+        Start coin rain now ({fmtCoins(r.coinsEach * r.players)} TON)
       </Button>
       <p className="mt-1 text-[11px] text-muted-foreground">Uses the numbers above; save settings to keep them as defaults.</p>
     </Panel>

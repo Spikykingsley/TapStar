@@ -14,7 +14,7 @@ import {
   claimAviatorCashbackFn,
   catchAviatorRainFn,
 } from "@/lib/aviator.functions";
-import { crashFromHex, fmtCoins, fmtX, multAt, msToMult, type AviatorConfig, planeArt } from "@/lib/aviator";
+import { crashFromHex, fmtCoins, fmtX, tonToUnits, unitsToTon, multAt, msToMult, type AviatorConfig, planeArt } from "@/lib/aviator";
 
 type Live = Awaited<ReturnType<typeof aviatorLiveFn>>;
 type MyBet = Live["mine"][number];
@@ -389,6 +389,8 @@ function BetPanel({
   const min = config.flight.minBet;
   const max = config.flight.maxBet > 0 ? config.flight.maxBet : Infinity;
   const [stake, setStake] = useState<number>(Number(saved.stake) >= min ? Number(saved.stake) : slot === 1 ? min : min * 5);
+  // What the player types, in TON with a point ("0.2", "1.2", "5.2").
+  const [stakeText, setStakeText] = useState<string | null>(null);
   const [autoOn, setAutoOn] = useState<boolean>(saved.autoOn === true);
   const [autoText, setAutoText] = useState<string>(saved.auto ? String(saved.auto) : "2.00");
   const [autoBet, setAutoBet] = useState<boolean>(false);
@@ -414,7 +416,7 @@ function BetPanel({
     if (busy) return;
     const free = useFree && freeAvailable;
     if (!free && stake > coins) {
-      toast.error("Not enough coins for this bet.", { action: { label: "Buy coins", onClick: onBuy } });
+      toast.error("Not enough TON for this bet.", { action: { label: "Top up", onClick: onBuy } });
       setQueued(false);
       setAutoBet(false);
       return;
@@ -465,7 +467,7 @@ function BetPanel({
     try {
       const r = await cashoutAviatorFn({ data: { initData, bet: bet.id } });
       onCashed(r.win, r.mult, r.coins);
-      toast.success(`Cashed out at ${fmtX(r.mult)} · +${fmtCoins(r.win)} coins`);
+      toast.success(`Cashed out at ${fmtX(r.mult)} · +${fmtCoins(r.win)} TON`);
     } catch (e) {
       toast.error(errText(e));
       await onChanged();
@@ -485,7 +487,7 @@ function BetPanel({
     button = (
       <BigButton tone="red" onClick={cancel} disabled={busy}>
         <span className="block text-lg">Cancel</span>
-        <span className="block text-[11px] opacity-80">{bet.free ? "Free bet" : `${fmtCoins(bet.stake)} coins`}</span>
+        <span className="block text-[11px] opacity-80">{bet.free ? "Free bet" : `${fmtCoins(bet.stake)} TON`}</span>
       </BigButton>
     );
   } else if (bet && phase === "flying" && !cashed) {
@@ -549,10 +551,18 @@ function BetPanel({
               −
             </button>
             <input
-              inputMode="numeric"
-              value={String(stake)}
-              onChange={(e) => setStake(Math.floor(Number(e.target.value.replace(/\D/g, "")) || 0))}
-              onBlur={() => setStake((s) => clamp(s))}
+              inputMode="decimal"
+              aria-label="Bet in TON"
+              value={stakeText ?? String(unitsToTon(stake))}
+              onChange={(e) => {
+                const t = e.target.value.replace(",", ".").replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
+                setStakeText(t);
+                setStake(tonToUnits(t));
+              }}
+              onBlur={() => {
+                setStake((s) => clamp(s));
+                setStakeText(null);
+              }}
               className="w-0 flex-1 bg-transparent text-center font-display text-base tabular-nums text-white outline-none"
             />
             <button className="h-8 w-8 rounded-full bg-white/10 text-lg font-black" onClick={() => setStake((s) => clamp(s + min))}>
@@ -588,7 +598,7 @@ function BetPanel({
               className="w-12 rounded-md bg-white/10 px-1 py-0.5 text-center font-bold tabular-nums text-white outline-none disabled:opacity-40"
             />
           </div>
-          {autoBet && <p className="col-span-2 text-center text-[10px] text-slate-400">Bets {fmtCoins(stake)} every round until you turn it off or run out of coins.</p>}
+          {autoBet && <p className="col-span-2 text-center text-[10px] text-slate-400">Bets {fmtCoins(stake)} every round until you turn it off or run out of TON.</p>}
           {bet?.auto && <p className="col-span-2 text-center text-[10px] text-emerald-300/80">This bet cashes out by itself at {fmtX(bet.auto)}.</p>}
         </div>
       )}
@@ -631,7 +641,7 @@ function AllBets({ bets, mult, phase }: { bets: Live["bets"]; mult: number; phas
     <div>
       <p className="mb-2 flex justify-between px-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
         <span>{bets.length} bets</span>
-        <span>{fmtCoins(total)} coins in play</span>
+        <span>{fmtCoins(total)} TON in play</span>
       </p>
       <div className="max-h-72 space-y-1 overflow-y-auto">
         {bets.map((b, i) => {
@@ -730,7 +740,7 @@ function RainCard({ rain, now, initData, onDone }: { rain: NonNullable<Live["rai
     setBusy(true);
     try {
       const r = await catchAviatorRainFn({ data: { initData, rain: rain.id } });
-      toast.success(`You caught ${fmtCoins(r.coins)} coins!`);
+      toast.success(`You caught ${fmtCoins(r.coins)} TON!`);
       onDone(r.balance);
     } catch (e) {
       toast.error(errText(e));
@@ -746,7 +756,7 @@ function RainCard({ rain, now, initData, onDone }: { rain: NonNullable<Live["rai
         <div className="min-w-0 flex-1">
           <p className="font-display text-base text-amber-200">Coin rain!</p>
           <p className="text-[11px] text-amber-100/80">
-            {fmtCoins(rain.coinsEach)} coins each · {rain.left} left · {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
+            {fmtCoins(rain.coinsEach)} TON each · {rain.left} left · {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
           </p>
         </div>
         <button onClick={catchIt} disabled={busy} className="rounded-2xl bg-gradient-to-b from-amber-200 to-amber-500 px-4 py-2.5 text-sm font-black text-[#2a1600] disabled:opacity-60">
@@ -768,7 +778,7 @@ function Cashback({ initData, onCoins }: { initData: string; onCoins: (c: number
     setBusy(true);
     try {
       const r = await claimAviatorCashbackFn({ data: { initData } });
-      toast.success(`+${fmtCoins(r.coins)} coins cashback`);
+      toast.success(`+${fmtCoins(r.coins)} TON cashback`);
       onCoins(r.balance);
       setInfo({ ...info, claimed: true });
     } catch (e) {
@@ -783,7 +793,7 @@ function Cashback({ initData, onCoins }: { initData: string; onCoins: (c: number
       <div className="min-w-0 flex-1">
         <p className="text-sm font-extrabold text-sky-100">Weekly cashback · {info.pct}%</p>
         <p className="text-[11px] text-slate-400">
-          {info.claimed ? "Claimed for last week. See you next Monday!" : `Back on last week's losses: ${fmtCoins(info.coins)} coins`}
+          {info.claimed ? "Claimed for last week. See you next Monday!" : `Back on last week's losses: ${fmtCoins(info.coins)} TON`}
         </p>
       </div>
       {!info.claimed && (

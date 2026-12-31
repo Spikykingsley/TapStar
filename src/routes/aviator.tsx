@@ -13,6 +13,7 @@ import {
   watchAviatorPlayBonus,
 } from "@/lib/aviator.functions";
 import { AviatorTasks } from "@/components/aviator/AviatorTasks";
+import { AviatorGames } from "@/components/aviator/AviatorGames";
 import { AppTasks, useAppTaskCount } from "@/components/tasklink/AppTasks";
 import { AviatorChip } from "@/components/aviator/AviatorChip";
 import {
@@ -25,6 +26,9 @@ import {
   coinsToTon,
   fmtCoins,
   fmtMult,
+  tonToUnits,
+  unitsToTon,
+  setAviatorUnits,
   tonToAviatorCoins,
   topMaxMultiplier,
   topMultiplier,
@@ -166,7 +170,7 @@ function AviatorPage() {
   const [initData, setInitData] = useState("");
   const [home, setHome] = useState<Home | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [tab, setTab] = useState<"play" | "tasks" | "friends" | "wallet">("play");
+  const [tab, setTab] = useState<"play" | "games" | "tasks" | "friends" | "wallet">("play");
   const [plane, setPlane] = useState(1);
   const [proofTab, setProofTab] = useState<"public" | "history">("public");
 
@@ -212,6 +216,8 @@ function AviatorPage() {
     setTimeout(() => document.getElementById("aviator-proofs")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   };
 
+  // Show every amount in TON at the saved unit size before anything renders.
+  if (cfg) setAviatorUnits(cfg.coinsPerTon);
   const coins = home?.player?.coins ?? 0;
   const ton = cfg ? coinsToTon(coins, cfg.coinsPerTon) : 0;
   const appTaskCount = useAppTaskCount("aviator", initData);
@@ -243,7 +249,7 @@ function AviatorPage() {
                   <AviatorChip className="h-5 w-5" />
                   {fmtCoins(coins)}
                 </p>
-                <p className="text-[10px] font-semibold tracking-wide text-slate-400">≈ {ton} TON</p>
+                <p className="text-[10px] font-semibold tracking-wide text-slate-400">TON balance</p>
               </button>
             )}
           </header>
@@ -303,7 +309,7 @@ function AviatorPage() {
           <div className="mt-6 rounded-3xl border border-white/10 bg-[#0b1026]/80 p-6 text-center">
             <p className="text-5xl">🛠️</p>
             <p className="mt-2 font-display text-xl text-white">Back in a moment</p>
-            <p className="text-sm text-slate-400">{cfg.name} is closed for maintenance. Your coins are safe.</p>
+            <p className="text-sm text-slate-400">{cfg.name} is closed for maintenance. Your balance is safe.</p>
           </div>
         )}
 
@@ -325,7 +331,7 @@ function AviatorPage() {
               >
                 <span>
                   <span className="block font-display text-base text-emerald-200">✅ Tasks</span>
-                  <span className="block text-[11px] text-slate-400">Complete simple tasks and earn extra coins.</span>
+                  <span className="block text-[11px] text-slate-400">Complete simple tasks and earn extra TON.</span>
                 </span>
                 <span className="rounded-2xl bg-emerald-400/20 px-3 py-2 text-sm font-bold text-emerald-100">Open ›</span>
               </button>
@@ -336,6 +342,17 @@ function AviatorPage() {
               </div>
             )}
           </>
+        )}
+
+        {home && cfg && home.player && cfg.enabled && tab === "games" && (
+          <AviatorGames
+            config={cfg}
+            initData={initData}
+            coins={coins}
+            live={home.player.state.live}
+            onPlayer={(player) => setHome((h) => (h ? { ...h, player: { ...h.player!, ...player } } : h))}
+            onBuy={() => setTab("wallet")}
+          />
         )}
 
         {home && cfg && home.player && tab === "tasks" && (
@@ -374,10 +391,11 @@ function AviatorPage() {
 
       {home?.player && (
         <nav className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md px-4 pb-[max(env(safe-area-inset-bottom),12px)]">
-          <div className={`grid ${["grid-cols-2", "grid-cols-2", "grid-cols-3", "grid-cols-4"][1 + Number(home.config.referral.enabled) + Number(showTasks)]} gap-1.5 rounded-3xl border border-white/10 bg-[#0b1026]/95 p-2 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] backdrop-blur`}>
+          <div className={`grid ${["grid-cols-2", "grid-cols-3", "grid-cols-4", "grid-cols-5"][1 + Number(home.config.referral.enabled) + Number(showTasks)]} gap-1.5 rounded-3xl border border-white/10 bg-[#0b1026]/95 p-2 shadow-[0_-10px_40px_rgba(0,0,0,0.5)] backdrop-blur`}>
             {(
               [
                 ["play", "✈️", "Fly"],
+                ["games", "🎮", "Games"],
                 ["tasks", "✅", "Tasks"],
                 ["friends", "👥", "Friends"],
                 ["wallet", "💎", "Wallet"],
@@ -416,7 +434,7 @@ function ModeSwitch({ mode, busy, anyAds, onChange }: { mode: "free" | "top"; bu
     <div className="mb-3 grid grid-cols-2 gap-1 rounded-2xl border border-violet-400/30 bg-black/30 p-1">
       {(
         [
-          ["free", anyAds ? "📺 Free mode" : "🎁 Free mode", anyAds ? "Watch an ad, win coins" : "Play free, win coins"],
+          ["free", anyAds ? "📺 Free mode" : "🎁 Free mode", anyAds ? "Watch an ad, win TON" : "Play free, win TON"],
           ["top", "🏆 Top Prize", "Play with your coins, win more"],
         ] as const
       ).map(([k, label, sub]) => (
@@ -465,7 +483,7 @@ function StakePanel({
       <div className="flex items-center justify-between gap-2">
         <p className="font-display text-sm tracking-wide text-amber-200">Amount to play</p>
         <p className="text-[11px] font-bold text-violet-200/80">
-          {fmtCoins(min)} – {fmtCoins(hardMax)} coins
+          {fmtCoins(min)} – {fmtCoins(hardMax)} TON
         </p>
       </div>
       <div className="mt-2 flex gap-2">
@@ -509,7 +527,7 @@ function StakePanel({
       )}
       {tooLow && (
         <button onClick={onBuy} className="mt-2 w-full rounded-xl bg-sky-500/20 py-2 text-xs font-bold text-sky-100">
-          Not enough coins for Top Prize · 💎 Buy coins with TON
+          Not enough TON for Top Prize · 💎 Top up TON
         </button>
       )}
     </div>
@@ -548,7 +566,7 @@ function WinPopup({ result, stake, onClose }: { result: AviatorResult; stake: nu
           {result.coins > 0 ? (
             <p className="mt-1 font-display text-4xl text-white">+{fmtCoins(result.coins)}</p>
           ) : (
-            <p className="mt-1 text-sm text-violet-100/80">{top ? `Your ${fmtCoins(stake!)} coins didn't win this round.` : "Better luck on the next card!"}</p>
+            <p className="mt-1 text-sm text-violet-100/80">{top ? `Your ${fmtCoins(stake!)} TON didn't win this round.` : "Better luck on the next card!"}</p>
           )}
           {result.coins > 0 && <p className="text-sm font-bold text-violet-100/80">coins added to your balance</p>}
           {top && result.coins > 0 && (
@@ -599,18 +617,18 @@ function Wallet({
   const [sending, setSending] = useState(false);
   const hasWaiting = home.withdrawals.some((w) => w.status === "pending" || w.status === "paying");
   const waiting = hasWaiting && !home.player?.allowMultipleWithdrawals;
-  const n = Math.floor(Number(amount) || 0);
+  const n = tonToUnits(amount);
   const progress = Math.min(100, (coins / cfg.minWithdrawCoins) * 100);
   const showPublic = home.proofs.showPublic;
   const tabNow = showPublic ? proofTab : "history";
 
   const submit = async () => {
     if (n < cfg.minWithdrawCoins) {
-      toast.error(`The minimum is ${fmtCoins(cfg.minWithdrawCoins)} coins.`);
+      toast.error(`The minimum is ${fmtCoins(cfg.minWithdrawCoins)} TON.`);
       return;
     }
     if (n > coins) {
-      toast.error("You don't have that many coins.");
+      toast.error("You don't have that much TON.");
       return;
     }
     if (!looksLikeTonAddress(wallet)) {
@@ -652,7 +670,7 @@ function Wallet({
           <p className="mt-1.5 text-[11px] text-violet-200/80">
             {coins >= cfg.minWithdrawCoins
               ? "You can withdraw now!"
-              : `${fmtCoins(cfg.minWithdrawCoins - coins)} more coins to reach the ${fmtCoins(cfg.minWithdrawCoins)} minimum`}
+              : `${fmtCoins(cfg.minWithdrawCoins - coins)} more TON to reach the ${fmtCoins(cfg.minWithdrawCoins)} minimum`}
           </p>
         </div>
       </section>
@@ -668,16 +686,16 @@ function Wallet({
         ) : (
           <>
             <div>
-              <label className="text-xs font-bold text-violet-200">Coins</label>
+              <label className="text-xs font-bold text-violet-200">Amount (TON)</label>
               <div className="mt-1 flex gap-2">
                 <input
-                  inputMode="numeric"
+                  inputMode="decimal"
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ""))}
+                  onChange={(e) => setAmount(e.target.value.replace(",", ".").replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1"))}
                   placeholder={`Min ${fmtCoins(cfg.minWithdrawCoins)}`}
                   className="w-full rounded-xl border border-violet-400/30 bg-black/30 px-3 py-2.5 text-white placeholder:text-violet-300/50 focus:border-amber-300 focus:outline-none"
                 />
-                <button onClick={() => setAmount(String(Math.floor(coins)))} className="rounded-xl bg-white/10 px-3 text-sm font-bold">
+                <button onClick={() => setAmount(String(unitsToTon(coins)))} className="rounded-xl bg-white/10 px-3 text-sm font-bold">
                   Max
                 </button>
               </div>
@@ -750,7 +768,7 @@ function Wallet({
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 font-bold">
                     <AviatorChip className="h-[18px] w-[18px]" />
-                    {fmtCoins(Number(w.coins))} coins <span className="text-violet-200/80">(≈ {Number(w.ton)} TON)</span>
+                    {fmtCoins(Number(w.coins))} TON <span className="text-violet-200/80">(≈ {Number(w.ton)} TON)</span>
                   </span>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS[w.status]?.cls ?? ""}`}>{STATUS[w.status]?.label ?? w.status}</span>
                 </div>
@@ -813,7 +831,7 @@ function BuyCoins({ home, initData, onChanged }: { home: Home; initData: string;
       try {
         const r = await checkAviatorTopupOrder({ data: { initData, memo: o.memo } });
         if (r.status === "paid") {
-          toast.success(`+${fmtCoins(r.coins)} coins added to your balance! 💎`);
+          toast.success(`+${fmtCoins(r.coins)} TON added to your balance! 💎`);
           clear();
           onChanged();
         } else if (!quiet) {
@@ -850,7 +868,7 @@ function BuyCoins({ home, initData, onChanged }: { home: Home; initData: string;
       const { payWithWallet } = await import("@/lib/wallet");
       const r = await payWithWallet(o.wallet, o.nano, o.memo);
       if (r.openedWallet) toast.message("Connect your TON wallet, then tap Pay again.");
-      else toast.success("Payment sent. Your coins arrive as soon as TON confirms it.");
+      else toast.success("Payment sent. Your TON arrives in your balance as soon as the payment confirms.");
     } catch (e) {
       toast.error(errText(e));
     } finally {
@@ -866,9 +884,9 @@ function BuyCoins({ home, initData, onChanged }: { home: Home; initData: string;
   return (
     <section className="space-y-3 rounded-[28px] border border-sky-300/40 bg-gradient-to-b from-sky-500/15 to-violet-950/50 p-5">
       <div>
-        <p className="font-display text-xl text-sky-200">💎 Buy coins with TON</p>
+        <p className="font-display text-xl text-sky-200">💎 Top up TON</p>
         <p className="text-[11px] text-violet-100/80">
-          1 TON = <b className="text-amber-300">{fmtCoins(cfg.topup.coinsPerTon)} coins</b>. Use them in 🏆 Top Prize on any game.
+          Every TON you send is added to your balance, <b className="text-amber-300">1 TON = 1 TON</b>.
         </p>
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -890,7 +908,7 @@ function BuyCoins({ home, initData, onChanged }: { home: Home; initData: string;
           onChange={(e) => setTon(e.target.value.replace(/[^0-9.]/g, "").slice(0, 10))}
           className="mt-1 w-full rounded-xl border border-violet-400/30 bg-black/30 px-3 py-2.5 text-white focus:border-sky-300 focus:outline-none"
         />
-        {coinsFor > 0 && <p className="mt-1 text-xs text-violet-200/80">You'll get {fmtCoins(coinsFor)} coins</p>}
+        {coinsFor > 0 && <p className="mt-1 text-xs text-violet-200/80">You'll get {fmtCoins(coinsFor)} TON</p>}
       </div>
       <button
         onClick={buy}
@@ -902,7 +920,7 @@ function BuyCoins({ home, initData, onChanged }: { home: Home; initData: string;
       {order && (
         <div className="space-y-2 rounded-2xl bg-black/30 p-3 text-xs text-violet-100/90">
           <p className="font-bold text-amber-200">⏳ Waiting for your payment of {order.ton} TON</p>
-          <p>Paying from another wallet? Send exactly {order.ton} TON with this comment, or the coins can't be matched to you:</p>
+          <p>Paying from another wallet? Send exactly {order.ton} TON with this comment, or the payment can't be matched to you:</p>
           <button className="block w-full break-all rounded-lg bg-white/5 p-2 text-left font-mono" onClick={() => copy(order.wallet)}>
             To: {order.wallet} 📋
           </button>
@@ -923,7 +941,7 @@ function BuyCoins({ home, initData, onChanged }: { home: Home; initData: string;
         <ul className="space-y-1 text-[11px] text-violet-200/80">
           {home.topups.slice(0, 3).map((t) => (
             <li key={t.memo} className="flex justify-between">
-              <span>✅ {Number(t.ton)} TON → {fmtCoins(Number(t.coins))} coins</span>
+              <span>✅ {Number(t.ton)} TON → {fmtCoins(Number(t.coins))} TON</span>
               <span>{t.paid_at ? new Date(t.paid_at).toLocaleDateString() : ""}</span>
             </li>
           ))}
@@ -1131,9 +1149,9 @@ function WatchAds({
   const out = left !== null && left <= 0;
   return (
     <section className="mt-4 rounded-[24px] border border-sky-300/40 bg-gradient-to-r from-sky-500/15 via-violet-950/60 to-fuchsia-500/15 p-4">
-      <p className="font-display text-lg text-sky-200">📺 Watch ads for coins</p>
+      <p className="font-display text-lg text-sky-200">📺 Watch ads for TON</p>
       <p className="text-[11px] text-violet-100/80">
-        Earn <b className="text-amber-300">{fmtCoins(coinsEach)} coins</b> for each ad you choose to watch.
+        Earn <b className="text-amber-300">{fmtCoins(coinsEach)} TON</b> for each ad you choose to watch.
         {left !== null ? ` ${left} of ${limit} left today.` : ""}
       </p>
       {out ? (
@@ -1178,7 +1196,7 @@ function PublicPayouts({ list, url, coinsPerTon }: { list: Home["proofs"]["payou
                 <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-bold text-emerald-300">✅ Paid</span>
               </div>
               <div className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-violet-200/70">
-                <span>{fmtCoins(p.coins)} {p.currency_label || "coins"}{p.source_app ? ` · ${p.source_app}` : ""}</span>
+                <span>{fmtCoins(p.coins)} {p.currency_label || "TON"}{p.source_app ? ` · ${p.source_app}` : ""}</span>
                 <span>{p.paid_at ? new Date(p.paid_at).toLocaleDateString() : ""}</span>
               </div>
               {p.tx_hash && (
@@ -1206,7 +1224,7 @@ function Friends({ home }: { home: Home }) {
   const r = cfg.referral;
   const ref = home.referrals;
   const link = ref?.link ?? "";
-  const shareText = `🎰 Play ${cfg.name} with me and win coins you can withdraw as TON!${r.friendBonus > 0 ? ` Join with my link and get ${fmtCoins(r.friendBonus)} bonus coins.` : ""}`;
+  const shareText = `🎰 Play ${cfg.name} with me and win TON you can withdraw!${r.friendBonus > 0 ? ` Join with my link and get ${fmtCoins(r.friendBonus)} bonus TON.` : ""}`;
 
   const copy = async () => {
     try {
@@ -1224,16 +1242,16 @@ function Friends({ home }: { home: Home }) {
   };
 
   const rules: string[] = [];
-  if (r.friendBonus > 0) rules.push(`Your friend gets ${fmtCoins(r.friendBonus)} bonus coins for joining with your link.`);
-  if (r.activeBonus > 0) rules.push(`You get ${fmtCoins(r.activeBonus)} coins when a friend plays ${r.activePlays} ${r.activePlays === 1 ? "time" : "times"}.`);
-  if (r.topupPct > 0) rules.push(`You get ${r.topupPct}% of the coins your friends buy with TON, every time.`);
+  if (r.friendBonus > 0) rules.push(`Your friend gets ${fmtCoins(r.friendBonus)} bonus TON for joining with your link.`);
+  if (r.activeBonus > 0) rules.push(`You get ${fmtCoins(r.activeBonus)} TON when a friend plays ${r.activePlays} ${r.activePlays === 1 ? "time" : "times"}.`);
+  if (r.topupPct > 0) rules.push(`You get ${r.topupPct}% of the TON your friends top up, every time.`);
   rules.push("Only new players count, and you can't invite yourself.");
 
   return (
     <div className="space-y-4">
       <section className="rounded-[28px] border border-amber-300/30 bg-gradient-to-b from-violet-900/60 to-[#07130f]/90 p-5 text-center shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
         <p className="text-5xl">👥</p>
-        <h2 className="mt-2 font-display text-2xl text-amber-300">Invite friends, earn coins</h2>
+        <h2 className="mt-2 font-display text-2xl text-amber-300">Invite friends, earn TON</h2>
         <ul className="mt-3 space-y-1.5 text-left text-sm text-violet-100/90">
           {rules.map((t) => (
             <li key={t} className="flex gap-2">
@@ -1272,7 +1290,7 @@ function Friends({ home }: { home: Home }) {
         ))}
       </div>
       {(ref?.topupEarned ?? 0) > 0 && (
-        <p className="text-center text-xs text-violet-200/80">Including {fmtCoins(ref!.topupEarned)} coins from friends' top-ups</p>
+        <p className="text-center text-xs text-violet-200/80">Including {fmtCoins(ref!.topupEarned)} TON from friends' top-ups</p>
       )}
 
       <section className="rounded-[28px] border border-violet-400/25 bg-violet-950/50 p-5">

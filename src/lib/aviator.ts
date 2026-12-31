@@ -1,3 +1,5 @@
+import { defaultBetGames, normalizeBetGames, parseBetStats, parseLive, setBetTextUnit, type BetGameId, type BetGameSettings, type BetGameStats, type LiveBetGame } from "./aviator-betgames";
+export * from "./aviator-betgames";
 // Aviator: a separate space with its own Telegram bot, its own coin balance,
 // five ad-powered aviator games (Roulette, Slots, Hi-Lo, Dice, Card Pick) and TON withdrawals the admin approves.
 // Everything here is pure (no server or browser code) so it can be tested and shared.
@@ -317,6 +319,10 @@ export interface AviatorConfig {
   freeBet: AviatorFreeBet;
   cashback: AviatorCashback;
   rain: AviatorRainSettings;
+  /** The six bet games on the Games tab. Amounts in stored units (shown as TON). */
+  betGames: Record<BetGameId, BetGameSettings>;
+  /** Set once the amounts were moved to 1 coin = 1 TON (smallest Aviator bet 0.2 TON). */
+  tonUnits: boolean;
 }
 
 export const MAX_TASKS = 50;
@@ -396,10 +402,12 @@ export const DEFAULT_AVIATOR: AviatorConfig = {
   tasks: [],
   taskSeconds: 10,
   sponsor: { enabled: false, blockId: "", coins: 100, dailyLimit: 10 },
-  flight: { minBet: 100, maxBet: 100_000, payoutPct: 97, maxMultiplier: 1000, maxWin: 5_000_000, betSeconds: 7, pauseSeconds: 4, planes: DEFAULT_PLANES.map((p) => ({ ...p })) },
+  flight: { minBet: 200_000, maxBet: 10_000_000, payoutPct: 97, maxMultiplier: 1000, maxWin: 100_000_000, betSeconds: 7, pauseSeconds: 4, planes: DEFAULT_PLANES.map((p) => ({ ...p })) },
   freeBet: { enabled: true, coins: 200 },
   cashback: { enabled: true, pct: 10 },
   rain: { enabled: true, coinsEach: 100, players: 20, minutes: 2 },
+  betGames: defaultBetGames(),
+  tonUnits: true,
 };
 
 const int = (v: unknown, min: number, max: number, fallback: number) => {
@@ -442,6 +450,22 @@ export function cleanRewardKey(v: unknown): string {
 }
 
 export function normalizeAviator(raw: unknown): AviatorConfig {
+  const cfg = normalizeAviatorRaw(raw);
+  setAviatorUnits(cfg.coinsPerTon);
+  // 1 TON topped up = 1 TON in the balance.
+  cfg.topup = { ...cfg.topup, coinsPerTon: cfg.coinsPerTon };
+  if (!cfg.tonUnits) {
+    // First load after the move to 1 coin = 1 TON: the smallest Aviator bet starts at 0.2 TON.
+    const unit = cfg.coinsPerTon;
+    cfg.flight = { ...cfg.flight, minBet: Math.round(0.2 * unit) };
+    if (cfg.flight.maxBet > 0 && cfg.flight.maxBet < 2 * cfg.flight.minBet) cfg.flight = { ...cfg.flight, maxBet: 10 * unit };
+    if (cfg.flight.maxWin > 0 && cfg.flight.maxWin < 2 * cfg.flight.maxBet) cfg.flight = { ...cfg.flight, maxWin: 100 * unit };
+    cfg.tonUnits = true;
+  }
+  return cfg;
+}
+
+function normalizeAviatorRaw(raw: unknown): AviatorConfig {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<AviatorConfig> & Record<string, any>;
   const d = DEFAULT_AVIATOR;
   const games = {} as Record<AviatorGameId, AviatorGameSettings>;
@@ -541,6 +565,8 @@ export function normalizeAviator(raw: unknown): AviatorConfig {
       players: int(r.rain?.players, 1, 100_000, d.rain.players),
       minutes: int(r.rain?.minutes, 1, 1440, d.rain.minutes),
     },
+    betGames: normalizeBetGames(r.betGames, int(r.coinsPerTon, 1, 1_000_000_000_000, d.coinsPerTon)),
+    tonUnits: r.tonUnits === true,
   };
 }
 
@@ -781,13 +807,45 @@ export function shortWallet(w: string): string {
 
 /* ---------- Money ---------- */
 
-/** TON for a coin amount, rounded down to 4 decimals. */
+/** TON for a stored amount, rounded down to 6 decimals. */
 export function coinsToTon(coins: number, coinsPerTon: number): number {
   if (!(coinsPerTon > 0) || !(coins > 0)) return 0;
-  return Math.floor((coins / coinsPerTon) * 10_000) / 10_000;
+  return Math.floor((coins / coinsPerTon) * 1_000_000 + 1e-6) / 1_000_000;
 }
 
+// 1 coin = 1 TON. Balances stay whole numbers in the database: UNITS_PER_TON units make 1 TON
+// (the saved "coinsPerTon"), so every player keeps exactly the TON value they had.
+let UNITS_PER_TON = 1_000_000;
+export function setAviatorUnits(u: number) {
+  if (Number.isFinite(u) && u > 0) {
+    UNITS_PER_TON = Math.floor(u);
+    setBetTextUnit(UNITS_PER_TON);
+  }
+}
+export function aviatorUnits(): number {
+  return UNITS_PER_TON;
+}
+
+/** Stored units for a TON amount the player or admin typed ("0.2" → 200000). */
+export function tonToUnits(ton: unknown): number {
+  const n = Number(String(ton ?? "").replace(",", "."));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.round(n * UNITS_PER_TON);
+}
+
+/** TON for stored units, as a number (200000 → 0.2). */
+export function unitsToTon(units: number): number {
+  const n = Math.floor(Number(units) || 0);
+  return Math.round((n / UNITS_PER_TON) * 1_000_000) / 1_000_000;
+}
+
+/** An amount as TON with a point: 200000 → "0.20", 5250000 → "5.25". */
 export function fmtCoins(n: number): string {
+  return unitsToTon(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+}
+
+/** A plain count (players, plays, ads): no TON formatting. */
+export function fmtCount(n: number): string {
   return Math.floor(Number(n) || 0).toLocaleString("en-US");
 }
 
@@ -933,6 +991,9 @@ export interface AviatorState {
   tasks: { done: string[]; started: Record<string, number> };
   /** Sponsor (Adsgram Task) tasks paid on `day`. */
   sponsor: { day: string; count: number; total: number };
+  /** Games tab: the game running now (its secret stays on the server), and all-time totals. */
+  live?: LiveBetGame;
+  bets: BetGameStats;
 }
 
 export function parseAviatorState(raw: unknown): AviatorState {
@@ -978,6 +1039,8 @@ export function parseAviatorState(raw: unknown): AviatorState {
       count: pos((r as any).sponsor?.count),
       total: pos((r as any).sponsor?.total),
     },
+    ...(parseLive((r as any).live) ? { live: parseLive((r as any).live) } : {}),
+    bets: parseBetStats((r as any).bets),
   };
 }
 

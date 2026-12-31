@@ -41,6 +41,33 @@ import {
   crashFromHex,
   DIFFICULTY_CURVE,
   planeOf,
+  fmtCoins,
+  BET_GAME_IDS,
+  BET_GAME_INFO,
+  BALLOON_STEPS,
+  CHICKEN_LANES,
+  CHICKEN_LEVELS,
+  LIMBO_MAX,
+  LIMBO_MIN,
+  MINES_TILES,
+  PLINKO_RISKS,
+  PLINKO_ROWS,
+  TOWER_FLOORS,
+  TOWER_LEVELS,
+  balloonMult,
+  betBlocked,
+  betWin,
+  chickenMult,
+  crashPoint,
+  minesMult,
+  plinkoTable,
+  publicLive,
+  towerMult,
+  type BetGameId,
+  type ChickenLevel,
+  type LiveBetGame,
+  type PlinkoRisk,
+  type TowerLevel,
   type AviatorPlane,
   type FlightDifficulty,
   type AviatorChoice,
@@ -143,7 +170,11 @@ function view(r: Row): AviatorPlayerView {
     totalWithdrawn: Number(r.total_withdrawn) || 0,
     allowWithdrawalNameChange: r.allow_withdrawal_name_change === true,
     allowMultipleWithdrawals: r.allow_multiple_withdrawals === true,
-    state: parseAviatorState(r.state),
+    state: (() => {
+      const st = parseAviatorState(r.state);
+      // The running game's secret (mines, bombs, pop point) never goes to the player.
+      return st.live ? { ...st, live: publicLive(st.live) } : st;
+    })(),
   };
 }
 
@@ -541,9 +572,9 @@ export function aviatorTopupWallet(app: AppConfig, aviator: AviatorConfig): stri
 export async function createAviatorTopup(u: TgUser, tonRaw: number): Promise<AviatorTopupOrder> {
   return guard(async () => {
     const { app, aviator } = await aviatorConfig();
-    if (!aviator.enabled || !aviator.topup.enabled) throw new Error("Buying coins is turned off right now.");
+    if (!aviator.enabled || !aviator.topup.enabled) throw new Error("TON top-ups are turned off right now.");
     const wallet = aviatorTopupWallet(app, aviator);
-    if (!wallet) throw new Error("Buying coins isn't open yet. The admin needs to add a TON wallet.");
+    if (!wallet) throw new Error("TON top-ups aren't open yet. The admin needs to add a TON wallet.");
     const ton = Math.round(Number(tonRaw) * 10_000) / 10_000;
     if (!Number.isFinite(ton) || ton < aviator.topup.minTon || ton > 1000) {
       throw new Error(`Enter between ${aviator.topup.minTon} and 1,000 TON.`);
@@ -592,7 +623,7 @@ export async function checkAviatorTopup(u: TgUser, memoRaw: string): Promise<{ s
     await rewardTopupReferral(order.memo, aviator);
     if (credited > 0) {
       await notifyAdmin(
-        `💎 <b>${esc(aviator.name)} top-up paid</b>\n👤 ${esc(u.first_name || "Player")}${u.username ? ` (@${esc(u.username)})` : ""} · <code>${u.id}</code>\n${Number(order.ton)} TON = ${Number(order.coins).toLocaleString("en-US")} coins`,
+        `💎 <b>${esc(aviator.name)} top-up paid</b>\n👤 ${esc(u.first_name || "Player")}${u.username ? ` (@${esc(u.username)})` : ""} · <code>${u.id}</code>\n${Number(order.ton)} TON added to the balance`,
       );
     }
     return done();
@@ -652,7 +683,7 @@ export async function watchBonusAd(u: TgUser, proof: AviatorAdProof): Promise<Av
     const playerState = parseAviatorState(row.state);
     const blocked = bonusBlocked(aviator, playerState, day, now, adsOn);
     if (blocked) throw new Error(blocked);
-    if (proof.provider === "none") throw new Error("Watch the ad to get your coins.");
+    if (proof.provider === "none") throw new Error("Watch the ad to get your reward.");
     const pct = await sharePct(app);
     const status = await verifyAd(u, aviator, "bonus", proof, pct);
     if (status === "pending") return { pending: true as const };
@@ -938,7 +969,7 @@ async function postProof(w: AviatorWithdrawal, tx: string, post?: boolean) {
     const text =
       `🎰 <b>${esc(aviator.name.toUpperCase())} PAYOUT CONFIRMED</b> ✅\n\n` +
       `👤 <b>Player:</b> ${esc(maskName(w.proof_name || w.first_name || w.username || ""))}\n` +
-      `💎 <b>Amount:</b> ${Number(w.ton)} TON (${Number(w.coins).toLocaleString("en-US")} coins)\n` +
+      `💎 <b>Amount:</b> ${Number(w.ton)} TON\n` +
       `📬 <b>Wallet:</b> <code>${esc(shortWallet(w.wallet))}</code>\n` +
       (tx ? `🔍 <a href="https://tonviewer.com/transaction/${esc(tx)}">View on Tonviewer</a>\n` : "") +
       (aviator.botUsername ? `\n🎮 Play & win: @${esc(aviator.botUsername)}` : "");
@@ -967,7 +998,7 @@ export async function requestAviatorWithdrawal(u: TgUser, coinsRaw: number, wall
     if (!aviator.enabled || !aviator.withdrawEnabled) throw new Error("Withdrawals are paused right now. Please try again later.");
     const coins = Math.floor(Number(coinsRaw));
     if (!Number.isFinite(coins) || coins < aviator.minWithdrawCoins) {
-      throw new Error(`The minimum withdrawal is ${aviator.minWithdrawCoins.toLocaleString("en-US")} coins.`);
+      throw new Error(`The minimum withdrawal is ${fmtCoins(aviator.minWithdrawCoins)} TON.`);
     }
     const wallet = String(walletRaw ?? "").trim();
     if (!looksLikeTonAddress(wallet)) throw new Error("That doesn't look like a TON wallet address. Please check it.");
@@ -977,7 +1008,7 @@ export async function requestAviatorWithdrawal(u: TgUser, coinsRaw: number, wall
     const displayName = playerRow.allow_withdrawal_name_change ? String(displayNameRaw ?? "").trim().replace(/[<>]/g, "").slice(0, 60) : "";
     await sb("rpc/aviator_request_withdrawal", { method: "POST", body: { _tg: u.id, _coins: coins, _ton: ton, _wallet: wallet, _display_name: displayName } });
     await notifyAdmin(
-      `🎰 <b>New ${aviator.name} withdrawal</b>\n👤 ${esc(u.first_name || "Player")}${u.username ? ` (@${esc(u.username)})` : ""} · <code>${u.id}</code>\n💎 ${coins.toLocaleString("en-US")} coins = <b>${ton} TON</b>\n📬 <code>${esc(wallet)}</code>\n\nApprove it in Admin → Aviator.`,
+      `🎰 <b>New ${aviator.name} withdrawal</b>\n👤 ${esc(u.first_name || "Player")}${u.username ? ` (@${esc(u.username)})` : ""} · <code>${u.id}</code>\n💎 <b>${ton} TON</b>\n📬 <code>${esc(wallet)}</code>\n\nApprove it in Admin → Aviator.`,
     );
     const row = await readRow(u.id);
     return { player: row ? view(row) : null, ton };
@@ -1099,7 +1130,7 @@ export async function adminRejectAviatorWithdrawal(id: number, note: string) {
     const { aviator } = await aviatorConfig();
     await notifyPlayer(
       w.tg_id,
-      `ℹ️ Your ${esc(aviator.name)} withdrawal of ${w.ton} TON was not approved, and the ${Number(w.coins).toLocaleString("en-US")} coins are back in your balance.` +
+      `ℹ️ Your ${esc(aviator.name)} withdrawal of ${w.ton} TON was not approved, and the ${fmtCoins(Number(w.coins))} TON is back in your balance.` +
         (note ? `\nReason: ${esc(String(note))}` : ""),
     );
     return { ok: true };
@@ -1369,7 +1400,7 @@ export async function adminRequestAviatorWithdrawalFor(tgId: number, coinsRaw: n
     const { aviator } = await aviatorConfig();
     const coins = Math.floor(Number(coinsRaw));
     if (!Number.isFinite(coins) || coins < aviator.minWithdrawCoins) {
-      throw new Error(`The minimum withdrawal is ${aviator.minWithdrawCoins.toLocaleString("en-US")} coins.`);
+      throw new Error(`The minimum withdrawal is ${fmtCoins(aviator.minWithdrawCoins)} TON.`);
     }
     const wallet = String(walletRaw ?? "").trim();
     if (!looksLikeTonAddress(wallet)) throw new Error("That doesn't look like a TON wallet address. Please check it.");
@@ -1378,7 +1409,7 @@ export async function adminRequestAviatorWithdrawalFor(tgId: number, coinsRaw: n
     const row = await readRow(id);
     if (!row) throw new Error(`Player ${id} isn't in TapStar Aviator yet. Add them first.`);
     if ((Number(row.coins) || 0) < coins) {
-      throw new Error(`${row.first_name || "This player"} only has ${(Number(row.coins) || 0).toLocaleString("en-US")} coins.`);
+      throw new Error(`${row.first_name || "This player"} only has ${fmtCoins(Number(row.coins) || 0)} TON.`);
     }
     let wid: number;
     try {
@@ -1391,7 +1422,7 @@ export async function adminRequestAviatorWithdrawalFor(tgId: number, coinsRaw: n
     await sb(`aviator_withdrawals?id=eq.${wid}`, { method: "PATCH", prefer: "return=minimal", body: { note: "Requested by admin" } }).catch(() => null);
     await notifyPlayer(
       id,
-      `💎 <b>A ${esc(aviator.name)} withdrawal was started for you</b>\n${coins.toLocaleString("en-US")} coins = <b>${ton} TON</b> to <code>${esc(wallet)}</code>.\nYou'll get a message when it's paid.`,
+      `💎 <b>A ${esc(aviator.name)} withdrawal was started for you</b>\n<b>${ton} TON</b> to <code>${esc(wallet)}</code>.\nYou'll get a message when it's paid.`,
     );
     const after = await readRow(id);
     return { id: wid, ton, coins, left: Number(after?.coins) || 0, name: row.first_name || row.username || `Player ${id}` };
@@ -1405,7 +1436,7 @@ export async function creditAppTaskCoins(u: TgUser, coins: number): Promise<void
   const { aviator: cfg } = await aviatorConfig();
   const row = await ensureRow(u, cfg);
   const after = await creditCoins(u, row, (s) => ({ coins, state: s }));
-  if (!after) throw new Error("Couldn't add the coins. Please try again.");
+  if (!after) throw new Error("Couldn't change the balance. Please try again.");
 }
 
 /* ---------- Crash game ---------- */
@@ -1565,6 +1596,9 @@ export async function placeAviatorBet(u: TgUser, round: number, slot: 1 | 2, sta
     const { aviator: cfg } = await aviatorConfig();
     if (!cfg.enabled) throw new Error("The game is closed right now.");
     if (free && !cfg.freeBet.enabled) throw new Error("Free bets are off.");
+    const stakeUnits = Math.floor(Number(stakeRaw) || 0);
+    if (!free && stakeUnits < cfg.flight.minBet) throw new Error(`The smallest bet is ${fmtCoins(cfg.flight.minBet)} TON.`);
+    if (!free && cfg.flight.maxBet > 0 && stakeUnits > cfg.flight.maxBet) throw new Error(`The biggest bet is ${fmtCoins(cfg.flight.maxBet)} TON.`);
     await ensureRow(u, cfg);
     const r = (await sb("rpc/aviator_place_bet", {
       method: "POST",
@@ -1658,6 +1692,235 @@ export async function aviatorFlightStats(): Promise<Record<string, number> | nul
   try {
     const r = (await sb("rpc/aviator_flight_stats", { method: "POST", body: {} })) as Record<string, unknown>;
     return Object.fromEntries(Object.entries(r ?? {}).map(([k, v]) => [k, Number(v) || 0]));
+  } catch {
+    return null;
+  }
+}
+
+/* ---------- Games tab: six bet games ---------- */
+
+export type BetGameStart =
+  | { game: "balloon" }
+  | { game: "tower"; level: TowerLevel }
+  | { game: "mines"; mines: number }
+  | { game: "chicken"; level: ChickenLevel }
+  | { game: "plinko"; risk: PlinkoRisk }
+  | { game: "limbo"; target: number };
+
+export type BetGameAction = { type: "pump" } | { type: "step" } | { type: "pick"; index: number } | { type: "cashout" };
+
+/** What happened, for the player's screen. `live` is the game still running (no secret). */
+export interface BetGameOutcome {
+  game: BetGameId;
+  stake: number;
+  /** Multiplier reached (cash-out or final). 0 = lost. */
+  mult: number;
+  win: number;
+  /** The game ended with this move. */
+  over: boolean;
+  live?: LiveBetGame;
+  /** Revealed at the end: balloon pop point, tower bombs, mine tiles, the lane that hit. */
+  reveal?: { pop?: number; bombs?: number[][]; mines?: number[]; hitLane?: number };
+  plinko?: { path: number[]; slot: number; table: number[] };
+  limbo?: { result: number; target: number };
+  player: AviatorPlayerView;
+}
+
+function shuffledPick(n: number, k: number): number[] {
+  const all = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = randomInt(0, i + 1);
+    [all[i], all[j]] = [all[j]!, all[i]!];
+  }
+  return all.slice(0, k).sort((a, b) => a - b);
+}
+
+/** Saves a new balance and state in one step; `need` = units the row must still hold (the stake). */
+async function saveBet(u: TgUser, row: Row, coins: number, won: number, state: AviatorState, need = 0): Promise<Row | null> {
+  const v = Number(row.version) || 0;
+  const updated = (await sb(`aviator_players?tg_id=eq.${u.id}&version=eq.${v}${need > 0 ? `&coins=gte.${need}` : ""}`, {
+    method: "PATCH",
+    prefer: "return=representation",
+    body: {
+      username: u.username ?? row.username ?? "",
+      first_name: u.first_name ?? row.first_name ?? "",
+      coins,
+      total_won: (Number(row.total_won) || 0) + won,
+      state,
+      version: v + 1,
+      updated_at: new Date().toISOString(),
+    },
+  })) as Row[];
+  return Array.isArray(updated) && updated[0] ? updated[0] : null;
+}
+
+const betWait = () => new Promise((r) => setTimeout(r, 40 + Math.random() * 80));
+
+/** Places a bet: Plinko and Limbo finish at once; the others start a game the player then moves in. */
+export async function startBetGame(u: TgUser, start: BetGameStart, stakeRaw: number): Promise<BetGameOutcome> {
+  return guard(async () => {
+    const { aviator } = await aviatorConfig();
+    const id = start.game;
+    if (!BET_GAME_IDS.includes(id)) throw new Error("Unknown game.");
+    const g = aviator.betGames[id];
+    const stake = Math.floor(Number(stakeRaw) || 0);
+    let row = await ensureRow(u, aviator);
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (attempt > 0) row = (await readRow(u.id)) ?? row;
+      const st = parseAviatorState(row.state);
+      const coins = Number(row.coins) || 0;
+      if (st.live) throw new Error(`Finish your ${BET_GAME_INFO[st.live.game].name} game first.`);
+      const blocked = betBlocked(g, BET_GAME_INFO[id].name, stake, coins, aviator.enabled);
+      if (blocked) throw new Error(blocked);
+      const now = Date.now();
+      const base: AviatorState = { ...st, lastPlay: now, bets: { plays: st.bets.plays + 1, staked: st.bets.staked + stake, won: st.bets.won } };
+
+      if (start.game === "plinko") {
+        const risk: PlinkoRisk = start.risk in PLINKO_RISKS ? start.risk : "medium";
+        const table = plinkoTable(risk, g.payoutPct);
+        const path = Array.from({ length: PLINKO_ROWS }, () => randomInt(0, 2));
+        const slot = path.reduce((a, b) => a + b, 0);
+        const mult = table[slot]!;
+        const win = betWin(g, stake, mult);
+        const saved = await saveBet(u, row, coins - stake + win, win, { ...base, bets: { ...base.bets, won: base.bets.won + win } }, stake);
+        if (!saved) { await betWait(); continue; }
+        return { game: id, stake, mult, win, over: true, plinko: { path, slot, table }, player: view(saved) };
+      }
+      if (start.game === "limbo") {
+        const target = Math.min(LIMBO_MAX, Math.max(LIMBO_MIN, Math.floor((Number(start.target) || 2) * 100) / 100));
+        const result = crashPoint(rng(), g.payoutPct, LIMBO_MAX * 10);
+        const mult = result >= target ? target : 0;
+        const win = mult > 0 ? betWin(g, stake, mult) : 0;
+        const saved = await saveBet(u, row, coins - stake + win, win, { ...base, bets: { ...base.bets, won: base.bets.won + win } }, stake);
+        if (!saved) { await betWait(); continue; }
+        return { game: id, stake, mult, win, over: true, limbo: { result, target }, player: view(saved) };
+      }
+
+      let live: LiveBetGame;
+      const gid = `${now}_${randomInt(0, 1_000_000_000)}`;
+      if (start.game === "balloon") {
+        live = { id: gid, game: "balloon", stake, mode: "", step: 0, mult: 1, picks: [], started: now, secret: { pop: crashPoint(rng(), g.payoutPct) } };
+      } else if (start.game === "tower") {
+        const level: TowerLevel = start.level in TOWER_LEVELS ? start.level : "medium";
+        const L = TOWER_LEVELS[level];
+        const bombs = Array.from({ length: TOWER_FLOORS }, () => shuffledPick(L.tiles, L.bombs));
+        live = { id: gid, game: "tower", stake, mode: level, step: 0, mult: 1, picks: [], started: now, secret: { bombs } };
+      } else if (start.game === "mines") {
+        const m = Math.min(24, Math.max(1, Math.floor(Number(start.mines) || 3)));
+        live = { id: gid, game: "mines", stake, mode: String(m), step: 0, mult: 1, picks: [], started: now, secret: { mines: shuffledPick(MINES_TILES, m) } };
+      } else {
+        const level: ChickenLevel = start.level in CHICKEN_LEVELS ? start.level : "medium";
+        live = { id: gid, game: "chicken", stake, mode: level, step: 0, mult: 1, picks: [], started: now };
+      }
+      const saved = await saveBet(u, row, coins - stake, 0, { ...base, live }, stake);
+      if (!saved) { await betWait(); continue; }
+      return { game: id, stake, mult: 1, win: 0, over: false, live: publicLive(live), player: view(saved) };
+    }
+    throw new Error("The server is busy. Please try again.");
+  });
+}
+
+/** A move in the running game: pump, climb, open a tile, cross a lane, or cash out. */
+export async function betGameMove(u: TgUser, action: BetGameAction): Promise<BetGameOutcome> {
+  return guard(async () => {
+    const { aviator } = await aviatorConfig();
+    let row = await ensureRow(u, aviator);
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (attempt > 0) row = (await readRow(u.id)) ?? row;
+      const st = parseAviatorState(row.state);
+      const live = st.live;
+      if (!live) throw new Error("This game has already ended.");
+      const g = aviator.betGames[live.game];
+      const coins = Number(row.coins) || 0;
+      const sec = live.secret ?? {};
+      const reveal = { pop: sec.pop, bombs: sec.bombs, mines: sec.mines };
+      const { live: _gone, ...rest } = st;
+
+      const finish = async (mult: number, extra: BetGameOutcome["reveal"] = {}) => {
+        const win = mult > 0 ? betWin(g, live.stake, mult) : 0;
+        const state: AviatorState = { ...rest, bets: { ...st.bets, won: st.bets.won + win } };
+        const saved = await saveBet(u, row, coins + win, win, state);
+        if (!saved) return null;
+        const after = await rewardActiveFriend(u, saved, aviator);
+        return { game: live.game, stake: live.stake, mult, win, over: true, reveal: { ...reveal, ...extra }, player: view(after) } as BetGameOutcome;
+      };
+      const keep = async (next: LiveBetGame) => {
+        const saved = await saveBet(u, row, coins, 0, { ...st, live: next });
+        if (!saved) return null;
+        return { game: live.game, stake: live.stake, mult: next.mult, win: 0, over: false, live: publicLive(next), player: view(saved) } as BetGameOutcome;
+      };
+
+      let out: BetGameOutcome | null;
+      if (action.type === "cashout") {
+        if (live.step <= 0) throw new Error("Make at least one move before you cash out.");
+        out = await finish(live.mult);
+      } else if (live.game === "balloon") {
+        if (action.type !== "pump") throw new Error("Pump the balloon or cash out.");
+        const step = live.step + 1;
+        const mult = balloonMult(step);
+        if (mult >= (sec.pop ?? 1)) out = await finish(0);
+        else if (step >= BALLOON_STEPS) out = await finish(mult);
+        else out = await keep({ ...live, step, mult });
+      } else if (live.game === "tower") {
+        if (action.type !== "pick") throw new Error("Pick a tile on the next floor.");
+        const level = (live.mode in TOWER_LEVELS ? live.mode : "medium") as TowerLevel;
+        const idx = Math.floor(Number(action.index));
+        if (!(idx >= 0 && idx < TOWER_LEVELS[level].tiles)) throw new Error("Pick a tile on the next floor.");
+        const picks = [...live.picks, idx];
+        if ((sec.bombs?.[live.step] ?? []).includes(idx)) {
+          out = await finish(0);
+          if (out) out.live = publicLive({ ...live, picks });
+        } else {
+          const step = live.step + 1;
+          const mult = towerMult(level, step, g.payoutPct);
+          out = step >= TOWER_FLOORS ? await finish(mult) : await keep({ ...live, step, mult, picks });
+          if (out && out.over) out.live = publicLive({ ...live, step, mult, picks });
+        }
+      } else if (live.game === "mines") {
+        if (action.type !== "pick") throw new Error("Open a tile or cash out.");
+        const m = Math.min(24, Math.max(1, Number(live.mode) || 3));
+        const idx = Math.floor(Number(action.index));
+        if (!(idx >= 0 && idx < MINES_TILES) || live.picks.includes(idx)) throw new Error("Open a closed tile.");
+        const picks = [...live.picks, idx];
+        if ((sec.mines ?? []).includes(idx)) {
+          out = await finish(0);
+          if (out) out.live = publicLive({ ...live, picks });
+        } else {
+          const step = live.step + 1;
+          const mult = minesMult(m, step, g.payoutPct);
+          out = step >= MINES_TILES - m ? await finish(mult) : await keep({ ...live, step, mult, picks });
+          if (out && out.over) out.live = publicLive({ ...live, step, mult, picks });
+        }
+      } else {
+        if (action.type !== "step") throw new Error("Cross the next lane or cash out.");
+        const level = (live.mode in CHICKEN_LEVELS ? live.mode : "medium") as ChickenLevel;
+        const lane = live.step + 1;
+        if (rng() >= CHICKEN_LEVELS[level].safe) out = await finish(0, { hitLane: lane });
+        else {
+          const mult = chickenMult(level, lane, g.payoutPct);
+          out = lane >= CHICKEN_LANES ? await finish(mult) : await keep({ ...live, step: lane, mult });
+          if (out && out.over) out.live = publicLive({ ...live, step: lane, mult });
+        }
+      }
+      if (out) return out;
+      await betWait();
+    }
+    throw new Error("The server is busy. Please try again.");
+  });
+}
+
+/** Totals of the Games tab for the admin, from every player's state. */
+export async function betGameStats(): Promise<{ plays: number; staked: number; won: number; running: number } | null> {
+  try {
+    const rows = (await sb(`aviator_players?select=bets:state->bets,live:state->live&or=(state->bets.not.is.null,state->live.not.is.null)&limit=100000`)) as Array<{ bets?: any; live?: any }>;
+    const t = { plays: 0, staked: 0, won: 0, running: 0 };
+    for (const r of rows ?? []) {
+      t.plays += Number(r.bets?.plays) || 0;
+      t.staked += Number(r.bets?.staked) || 0;
+      t.won += Number(r.bets?.won) || 0;
+      if (r.live) t.running++;
+    }
+    return t;
   } catch {
     return null;
   }

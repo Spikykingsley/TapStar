@@ -252,7 +252,8 @@ export const adminGetAviator = createServerFn({ method: "POST" })
       dbError = e instanceof Error ? e.message : String(e);
     }
     const flight = await s.aviatorFlightStats();
-    return { config: aviator, overview, dbError, flight };
+    const games = await s.betGameStats();
+    return { config: aviator, overview, dbError, flight, games };
   });
 
 export const adminAviatorTasks = createServerFn({ method: "POST" })
@@ -479,4 +480,48 @@ export const getAviatorPredictor = createServerFn({ method: "POST" })
       Math.min(10, Math.max(1, Math.floor(Number(data.count) || 5))),
       Math.min(4, Math.max(1, Math.floor(Number(data.track) || 1))),
     );
+  });
+
+/* ---------- Games tab ---------- */
+
+export const startAviatorBetGameFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { initData: string; game: string; stake: number; level?: string; mines?: number; risk?: string; target?: number }) => ({
+    initData: String(d?.initData ?? ""),
+    game: String(d?.game ?? ""),
+    stake: Math.floor(Number(d?.stake) || 0),
+    level: String(d?.level ?? ""),
+    mines: Math.floor(Number(d?.mines) || 3),
+    risk: String(d?.risk ?? "medium"),
+    target: Number(d?.target) || 2,
+  }))
+  .handler(async ({ data }) => {
+    const s = await import("./aviator.server");
+    const g = data.game;
+    const start =
+      g === "tower" ? { game: "tower" as const, level: data.level as any }
+      : g === "mines" ? { game: "mines" as const, mines: data.mines }
+      : g === "chicken" ? { game: "chicken" as const, level: data.level as any }
+      : g === "plinko" ? { game: "plinko" as const, risk: data.risk as any }
+      : g === "limbo" ? { game: "limbo" as const, target: data.target }
+      : g === "balloon" ? { game: "balloon" as const }
+      : null;
+    if (!start) throw new Error("Unknown game.");
+    return s.startBetGame(await user(data.initData), start, data.stake);
+  });
+
+export const aviatorBetGameMoveFn = createServerFn({ method: "POST" })
+  .inputValidator((d: { initData: string; type: string; index?: number }) => ({
+    initData: String(d?.initData ?? ""),
+    type: String(d?.type ?? ""),
+    index: Math.floor(Number(d?.index) || 0),
+  }))
+  .handler(async ({ data }) => {
+    const s = await import("./aviator.server");
+    const t = data.type;
+    const action =
+      t === "pick" ? { type: "pick" as const, index: data.index }
+      : t === "pump" || t === "step" || t === "cashout" ? { type: t as "pump" | "step" | "cashout" }
+      : null;
+    if (!action) throw new Error("Unknown move.");
+    return s.betGameMove(await user(data.initData), action);
   });

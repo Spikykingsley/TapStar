@@ -43,14 +43,14 @@ export function AviatorTasks({
     <div className="space-y-4">
       <section className="rounded-[28px] border border-emerald-300/30 bg-gradient-to-b from-emerald-500/15 to-[#07130f]/80 p-5">
         <p className="font-display text-2xl text-emerald-200">✅ Tasks</p>
-        <p className="text-sm text-violet-100/80">Complete tasks and earn coins. Each task pays once.</p>
+        <p className="text-sm text-violet-100/80">Complete tasks and earn TON. Each task pays once.</p>
         {tasks.length > 0 && (
           <>
             <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/10">
               <div className="h-full rounded-full bg-gradient-to-r from-emerald-300 to-teal-500" style={{ width: `${Math.round((done.length / tasks.length) * 100)}%` }} />
             </div>
             <p className="mt-1.5 text-[11px] font-bold text-violet-200/80">
-              {done.length} of {tasks.length} done · {fmtCoins(earned)} of {fmtCoins(total)} coins earned
+              {done.length} of {tasks.length} done · {fmtCoins(earned)} of {fmtCoins(total)} TON earned
             </p>
           </>
         )}
@@ -119,7 +119,7 @@ function TaskRow({
     setBusy(true);
     try {
       const r = await claimAviatorTaskFn({ data: { initData, id: task.id } });
-      toast.success(`🎉 Task done! +${fmtCoins(r.coins)} coins`);
+      toast.success(`🎉 Task done! +${fmtCoins(r.coins)} TON`);
       onPlayer(r.player);
     } catch (e) {
       toast.error(errText(e));
@@ -133,7 +133,7 @@ function TaskRow({
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/10 text-2xl">{task.icon}</span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-bold">{task.title}</p>
-        <p className="text-xs font-bold text-amber-300">+{fmtCoins(task.coins)} coins</p>
+        <p className="text-xs font-bold text-amber-300">+{fmtCoins(task.coins)} TON</p>
         {began > 0 && task.kind === "channel" && <p className="text-[10px] text-violet-200/70">Join, then come back and claim.</p>}
       </div>
       {!began ? (
@@ -205,7 +205,7 @@ function SponsorBlock({
           r = await claimAviatorSponsorFn({ data: { initData } });
         }
         if (r.pending || !r.player) throw new Error("Adsgram hasn't confirmed this task yet. If you finished it, it will count next time you claim one.");
-        toast.success(`🎉 Sponsor task done! +${fmtCoins(r.coins)} coins`);
+        toast.success(`🎉 Sponsor task done! +${fmtCoins(r.coins)} TON`);
         onPlayer(r.player, { sponsorLeft: leftRef.current === null ? null : Math.max(0, leftRef.current - 1) });
       } catch (e) {
         toast.error(errText(e));
@@ -232,7 +232,7 @@ function SponsorBlock({
     <section className="rounded-[24px] border border-fuchsia-300/30 bg-gradient-to-r from-fuchsia-500/15 via-violet-950/60 to-sky-500/15 p-4">
       <p className="font-display text-lg text-fuchsia-200">📣 Sponsor tasks</p>
       <p className="text-[11px] text-violet-100/80">
-        Join a channel or open a bot from our sponsors and get <b className="text-amber-300">{fmtCoins(config.sponsor.coins)} coins</b> each.
+        Join a channel or open a bot from our sponsors and get <b className="text-amber-300">{fmtCoins(config.sponsor.coins)} TON</b> each.
         {left !== null ? ` ${left} of ${config.sponsor.dailyLimit} left today.` : ""}
       </p>
       <div className="mt-3">
