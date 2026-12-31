@@ -20,6 +20,7 @@ import {
   adminAviatorSetNamePermission,
   adminAviatorSetMultiWithdrawalPermission,
   adminAviatorWithdrawForFn,
+  adminStartAviatorRainFn,
 } from "@/lib/aviator.functions";
 import type { AviatorPlayerSort, TurtlePlayerPick } from "@/lib/aviator.server";
 import {
@@ -117,8 +118,8 @@ const GAME_LABEL = (g: string) =>
 
 const when = (iso: string) => (iso ? new Date(iso).toLocaleString() : "—");
 
-/** Everyone who opened TapStar Aviator: tap one to see their plays, ads and withdrawals. */
-/** Add TapStar players to TapStar Aviator, and request a withdrawal for a player. */
+/** Everyone who opened Lucky Pilot: tap one to see their plays, ads and withdrawals. */
+/** Add TapStar players to Lucky Pilot, and request a withdrawal for a player. */
 function AviatorWithdrawFor({ passcode, onErr, cfg, onDone }: { passcode: string; onErr: (e: unknown) => void; cfg: AviatorConfig; onDone: () => void }) {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<TurtlePlayerPick[] | null>(null);
@@ -143,7 +144,7 @@ function AviatorWithdrawFor({ passcode, onErr, cfg, onDone }: { passcode: string
     setBusy(true);
     try {
       const r = await adminAddTurtlePlayerFn({ data: { passcode, initData: tgInit(), tgId: p.tg_id } });
-      toast.success(r.added ? `${r.name} is now in TapStar Aviator` : `${r.name} was already in TapStar Aviator`);
+      toast.success(r.added ? `${r.name} is now in Lucky Pilot` : `${r.name} was already in Lucky Pilot`);
       setFound((l) => (l ?? []).map((x) => (x.tg_id === p.tg_id ? { ...x, inAviator: true, aviatorCoins: r.coins } : x)));
     } catch (e) {
       onErr(e);
@@ -187,7 +188,7 @@ function AviatorWithdrawFor({ passcode, onErr, cfg, onDone }: { passcode: string
     <Panel>
       <h3 className="mb-1 font-display text-lg">TapStar players & withdrawals</h3>
       <p className="mb-3 text-xs text-muted-foreground">
-        Find a TapStar player, add them to TapStar Aviator, or request a withdrawal for them. A withdrawal you request takes the coins off their
+        Find a TapStar player, add them to Lucky Pilot, or request a withdrawal for them. A withdrawal you request takes the coins off their
         balance and waits under Withdrawals for you to approve.
       </p>
       <div className="flex gap-2">
@@ -242,7 +243,7 @@ function AviatorWithdrawFor({ passcode, onErr, cfg, onDone }: { passcode: string
                 {who.name} · <b>{fmtCoins(who.coins)} coins</b> = {coinsToTon(who.coins, cfg.coinsPerTon)} TON
               </>
             ) : (
-              "This player isn't in TapStar Aviator yet. Add them first."
+              "This player isn't in Lucky Pilot yet. Add them first."
             )}
           </p>
         )}
@@ -523,7 +524,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!cfg || !data) return <Panel><p className="text-sm text-muted-foreground">Loading TapStar Aviator…</p></Panel>;
+  if (!cfg || !data) return <Panel><p className="text-sm text-muted-foreground">Loading Lucky Pilot…</p></Panel>;
 
   const patch = (p: Partial<AviatorConfig>) => setCfg({ ...cfg, ...p });
   const patchGame = (id: AviatorGameId, p: Partial<AviatorConfig["games"][AviatorGameId]>) => setCfg({ ...cfg, games: { ...cfg.games, [id]: { ...cfg.games[id], ...p } } });
@@ -534,7 +535,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
     try {
       const r = await adminSaveAviator({ data: { passcode, initData: tgInit(), aviator: cfg } });
       setCfg(normalizeAviator(r.config));
-      toast.success("TapStar Aviator settings saved");
+      toast.success("Lucky Pilot settings saved");
     } catch (e) {
       onErr(e);
     } finally {
@@ -594,7 +595,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
     <div className="space-y-4">
       <Panel>
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-xl">🎰 TapStar Aviator</h2>
+          <h2 className="font-display text-xl">✈️ Lucky Pilot</h2>
           <Button size="sm" variant="secondary" onClick={() => load()} disabled={busy}>
             <RefreshCw className="h-4 w-4" />
           </Button>
@@ -611,10 +612,6 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
               <div className="rounded-lg bg-muted/40 p-2">⏳ Waiting: <b>{st["pending"] ?? 0}</b> ({Number(st["pending_ton"] ?? 0)} TON)</div>
               <div className="rounded-lg bg-muted/40 p-2">✅ Paid: <b>{Number(st["paid_ton"] ?? 0)} TON</b></div>
               <div className="rounded-lg bg-muted/40 p-2">💎 Bought: <b>{Number(st["deposit_ton"] ?? 0)} TON</b> ({Number(st["deposits_today"] ?? 0)} today)</div>
-              <div className="rounded-lg bg-muted/40 p-2">
-                🏆 Top Prize: <b>{fmtCoins(st["top_staked"] ?? 0)}</b> played · <b>{fmtCoins(st["top_won"] ?? 0)}</b> won
-                {Number(st["top_staked"] ?? 0) > 0 && <> · kept {fmtCoins(Number(st["top_staked"]) - Number(st["top_won"] ?? 0))}</>}
-              </div>
               {data.overview?.referrals ? (
                 <div className="col-span-2 rounded-lg bg-muted/40 p-2">
                   👥 Invites: <b>{fmtCoins(data.overview.referrals.invited)}</b> joined · <b>{fmtCoins(data.overview.referrals.active)}</b> active ·{" "}
@@ -622,7 +619,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
                 </div>
               ) : (
                 <div className="col-span-2 rounded-lg bg-amber-500/15 p-2 text-xs">
-                  Invite friends needs the TapStar Aviator SQL (<code>supabase/migrations/20261229150000_aviator.sql</code>). Run it in the Supabase SQL Editor.
+                  Invite friends needs the Lucky Pilot SQL (<code>supabase/migrations/20261231010000_aviator.sql</code>). Run it in the Supabase SQL Editor.
                 </div>
               )}
             </div>
@@ -716,7 +713,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
       <Panel>
         <h3 className="mb-3 font-display text-lg">Bot & setup</h3>
         <div className="space-y-3">
-          <Row label="TapStar Aviator on" hint="Off: players see a short 'be right back' screen.">
+          <Row label="Lucky Pilot on" hint="Off: players see a short 'be right back' screen.">
             <Switch checked={cfg.enabled} onCheckedChange={(enabled) => patch({ enabled })} />
           </Row>
           <div>
@@ -730,7 +727,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
           </div>
           <div>
             <p className="text-sm font-semibold">Aviator bot username</p>
-            <Input value={cfg.botUsername} placeholder="TapStarAviatorBot" onChange={(e) => patch({ botUsername: e.target.value.replace(/^@/, "") })} />
+            <Input value={cfg.botUsername} placeholder="LuckyPilotBot" onChange={(e) => patch({ botUsername: e.target.value.replace(/^@/, "") })} />
           </div>
           <div>
             <p className="text-sm font-semibold">Mini App link for BotFather</p>
@@ -739,122 +736,18 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
             </button>
           </div>
           <Row
-            label="Ad before every play"
-            hint="On: play buttons say 'Watch ad & …' and need the ads you set per game below. Off: games are free to play and buttons don't mention ads."
-          >
-            <Switch checked={cfg.requireAd} onCheckedChange={(requireAd) => patch({ requireAd })} />
-          </Row>
-          <Row
             label="Must click inside ad"
             hint="Full value needs a tap inside the ad; without it the admin's percent is paid. Monetag: its server confirms the tap. Adsgram: a tap is seen when the player leaves the app to open the ad. Note: Adsgram's rules don't allow requiring taps."
           >
             <Switch checked={cfg.requireAdClick} onCheckedChange={(requireAdClick) => patch({ requireAdClick })} />
           </Row>
           <AviatorAdNetworks cfg={cfg} patch={patch} />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3">
             <div>
               <p className="text-sm font-semibold">Welcome coins</p>
               <Input value={cfg.welcomeBonus} inputMode="numeric" onChange={(e) => patch({ welcomeBonus: num(e.target.value) })} />
             </div>
-            <div>
-              <p className="text-sm font-semibold">Seconds between plays</p>
-              <Input value={cfg.minGapSeconds} inputMode="numeric" onChange={(e) => patch({ minGapSeconds: num(e.target.value) })} />
-            </div>
           </div>
-        </div>
-      </Panel>
-
-      <Panel>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-display text-lg">📺 Watch ads button</h3>
-          <Switch checked={cfg.adReward.enabled} onCheckedChange={(enabled) => patch({ adReward: { ...cfg.adReward, enabled } })} />
-        </div>
-        <p className="mb-3 text-xs text-muted-foreground">
-          A separate "Watch ads" card on the Play screen. Players choose to watch an ad and get coins for it. It's optional and never blocks a game, which is what
-          Adsgram asks for. Shows only while ads are on in the main app.
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <p className="text-sm font-semibold">Coins per ad</p>
-            <Input value={cfg.adReward.coins} inputMode="numeric" onChange={(e) => patch({ adReward: { ...cfg.adReward, coins: num(e.target.value) } })} />
-            <p className="text-xs text-muted-foreground">= {(cfg.adReward.coins / cfg.coinsPerTon).toFixed(6)} TON</p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold">Ads per day (0 = no limit)</p>
-            <Input value={cfg.adReward.dailyLimit} inputMode="numeric" onChange={(e) => patch({ adReward: { ...cfg.adReward, dailyLimit: num(e.target.value) } })} />
-          </div>
-          <div className="col-span-2">
-            <p className="text-sm font-semibold">Ad cooldown (seconds)</p>
-            <Input value={cfg.adReward.adsgramCooldownSeconds} inputMode="numeric" onChange={(e) => patch({ adReward: { ...cfg.adReward, adsgramCooldownSeconds: Math.min(86400, num(e.target.value)) } })} />
-            <p className="text-xs text-muted-foreground">Wait between optional ads, on every network (Adsgram and Monetag). "Watch ads for coins" and "Game bonus" share one timer: after an ad in either one, both show a countdown until it ends. Set 0 to turn off. Ads needed before each play are not affected.</p>
-          </div>
-        </div>
-      </Panel>
-
-      <Panel>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-display text-lg">🎁 Game bonus ads</h3>
-          <Switch checked={cfg.playBonus.enabled} onCheckedChange={(enabled) => patch({ playBonus: { ...cfg.playBonus, enabled } })} />
-        </div>
-        <p className="mb-3 text-xs text-muted-foreground">
-          Separate from "Ad before every play". Players can choose to watch an ad for extra plays of the game they're on, on top of the game's daily plays. Shows
-          only for games with a daily play limit, and only while Aviator has an ad network. With this and "Ad before every play" both off, players just play until
-          their daily plays run out.
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <p className="text-sm font-semibold">Extra plays per ad</p>
-            <Input value={cfg.playBonus.playsPerAd} inputMode="numeric" onChange={(e) => patch({ playBonus: { ...cfg.playBonus, playsPerAd: Math.max(1, num(e.target.value)) } })} />
-          </div>
-          <div>
-            <p className="text-sm font-semibold">Bonus ads per day (0 = no limit)</p>
-            <Input value={cfg.playBonus.dailyAds} inputMode="numeric" onChange={(e) => patch({ playBonus: { ...cfg.playBonus, dailyAds: num(e.target.value) } })} />
-          </div>
-        </div>
-      </Panel>
-
-      <AviatorTasksAdmin cfg={cfg} patch={patch} passcode={passcode} onErr={onErr} />
-
-      <Panel>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-display text-lg">🏆 Top Prize</h3>
-          <Switch checked={cfg.topPrize.enabled} onCheckedChange={(enabled) => patch({ topPrize: { ...cfg.topPrize, enabled } })} />
-        </div>
-        <p className="mb-3 text-xs text-muted-foreground">
-          Players switch each game from Free mode to Top Prize and play with part of their balance instead of watching an ad. A win multiplies what they put in;
-          a loss keeps it. Every multiplier comes from the game's own prize table, so the rare big prizes become the big multipliers.
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <p className="text-sm font-semibold">Smallest amount (coins)</p>
-            <Input value={cfg.topPrize.minStake} inputMode="numeric" onChange={(e) => patch({ topPrize: { ...cfg.topPrize, minStake: Math.max(1, num(e.target.value)) } })} />
-          </div>
-          <div>
-            <p className="text-sm font-semibold">Biggest amount (coins)</p>
-            <Input value={cfg.topPrize.maxStake} inputMode="numeric" onChange={(e) => patch({ topPrize: { ...cfg.topPrize, maxStake: Math.max(1, num(e.target.value)) } })} />
-            <p className="text-xs text-muted-foreground">= {coinsToTon(cfg.topPrize.maxStake, cfg.coinsPerTon)} TON</p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold">Paid back to players %</p>
-            <Input value={cfg.topPrize.payoutPct} inputMode="numeric" onChange={(e) => patch({ topPrize: { ...cfg.topPrize, payoutPct: Math.min(99, Math.max(1, num(e.target.value))) } })} />
-            <p className="text-xs text-muted-foreground">Over many plays. 90 = the app keeps about 10% of everything played.</p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold">Plays per day (0 = no limit)</p>
-            <Input value={cfg.topPrize.dailyLimit} inputMode="numeric" onChange={(e) => patch({ topPrize: { ...cfg.topPrize, dailyLimit: num(e.target.value) } })} />
-            <p className="text-xs text-muted-foreground">All games together, per player.</p>
-          </div>
-        </div>
-        <div className="mt-3 space-y-1 rounded-lg bg-muted/40 p-2 text-xs">
-          {AVIATOR_GAME_IDS.map((id) => {
-            const m = topMaxMultiplier(cfg, id);
-            return (
-              <p key={id}>
-                {AVIATOR_GAME_INFO[id].emoji} {AVIATOR_GAME_INFO[id].name}: best {fmtMult(m)} · biggest possible win <b>{fmtCoins(Math.floor(cfg.topPrize.maxStake * m))} coins</b> (≈{" "}
-                {coinsToTon(Math.floor(cfg.topPrize.maxStake * m), cfg.coinsPerTon)} TON)
-              </p>
-            );
-          })}
         </div>
       </Panel>
 
@@ -998,7 +891,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
             <p className="text-sm font-semibold">Payout proof channel</p>
             <p className="text-xs text-muted-foreground">Empty = the main app's payout channel.</p>
             <Input
-              placeholder="@TapStarAviatorPayouts or https://t.me/…"
+              placeholder="@LuckyPilotPayouts or https://t.me/…"
               value={cfg.proofs.channel}
               onChange={(e) => patch({ proofs: { ...cfg.proofs, channel: e.target.value } })}
               onBlur={() => patch({ proofs: { ...cfg.proofs, channel: cleanChannel(cfg.proofs.channel) } })}
@@ -1010,125 +903,81 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
         </div>
       </Panel>
 
-      {AVIATOR_GAME_IDS.map((id) => {
-        const avg = averagePayout(cfg, id);
-        return (
-          <Panel key={id}>
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="font-display text-lg">
-                {AVIATOR_GAME_INFO[id].emoji} {AVIATOR_GAME_INFO[id].name}
-              </h3>
-              <Switch checked={cfg.games[id].enabled} onCheckedChange={(enabled) => patchGame(id, { enabled })} />
+      <Panel>
+        <h3 className="mb-1 font-display text-lg">✈️ Flight</h3>
+        <p className="mb-3 text-xs text-muted-foreground">
+          Every round the server picks a crash point at random. With payback {cfg.flight.payoutPct}%, players get back {cfg.flight.payoutPct} of every 100 coins bet over time, whatever multiplier they cash out at. You keep {(100 - cfg.flight.payoutPct).toFixed(1)}%.
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <p className="text-sm font-semibold">Payback % (50–99)</p>
+            <Input value={cfg.flight.payoutPct} inputMode="decimal" onChange={(e) => patch({ flight: { ...cfg.flight, payoutPct: Number(e.target.value.replace(/[^\d.]/g, "")) || 0 } })} />
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Highest crash point</p>
+            <Input value={cfg.flight.maxMultiplier} inputMode="numeric" onChange={(e) => patch({ flight: { ...cfg.flight, maxMultiplier: num(e.target.value) } })} />
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Smallest bet</p>
+            <Input value={cfg.flight.minBet} inputMode="numeric" onChange={(e) => patch({ flight: { ...cfg.flight, minBet: Math.max(1, num(e.target.value)) } })} />
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Biggest bet (0 = no limit)</p>
+            <Input value={cfg.flight.maxBet} inputMode="numeric" onChange={(e) => patch({ flight: { ...cfg.flight, maxBet: num(e.target.value) } })} />
+            <p className="text-xs text-muted-foreground">= {coinsToTon(cfg.flight.maxBet, cfg.coinsPerTon)} TON</p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Biggest win per bet (0 = no limit)</p>
+            <Input value={cfg.flight.maxWin} inputMode="numeric" onChange={(e) => patch({ flight: { ...cfg.flight, maxWin: num(e.target.value) } })} />
+            <p className="text-xs text-muted-foreground">= {coinsToTon(cfg.flight.maxWin, cfg.coinsPerTon)} TON</p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Betting time (seconds)</p>
+            <Input value={cfg.flight.betSeconds} inputMode="numeric" onChange={(e) => patch({ flight: { ...cfg.flight, betSeconds: num(e.target.value) } })} />
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Pause after crash (seconds)</p>
+            <Input value={cfg.flight.pauseSeconds} inputMode="numeric" onChange={(e) => patch({ flight: { ...cfg.flight, pauseSeconds: num(e.target.value) } })} />
+          </div>
+        </div>
+        {data.flight && (
+          <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+            <div className="rounded-lg bg-muted/40 p-2">🛫 Rounds today: <b>{fmtCoins(data.flight["rounds_today"] ?? 0)}</b></div>
+            <div className="rounded-lg bg-muted/40 p-2">🎟️ Bets today: <b>{fmtCoins(data.flight["bets_today"] ?? 0)}</b> ({fmtCoins(data.flight["free_today"] ?? 0)} free)</div>
+            <div className="rounded-lg bg-muted/40 p-2">💰 Bet today: <b>{fmtCoins(data.flight["staked_today"] ?? 0)}</b></div>
+            <div className="rounded-lg bg-muted/40 p-2">🏅 Won today: <b>{fmtCoins(data.flight["won_today"] ?? 0)}</b></div>
+            <div className="col-span-2 rounded-lg bg-muted/40 p-2">
+              📊 All time: <b>{fmtCoins(data.flight["staked_all"] ?? 0)}</b> bet · <b>{fmtCoins(data.flight["won_all"] ?? 0)}</b> won · kept{" "}
+              <b>{fmtCoins((data.flight["staked_all"] ?? 0) - (data.flight["won_all"] ?? 0))}</b> · cashback {fmtCoins(data.flight["cashback_paid"] ?? 0)} · rain {fmtCoins(data.flight["rain_paid"] ?? 0)}
             </div>
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-sm font-semibold">Plays per day (0 = no limit)</p>
-                  <Input value={cfg.games[id].dailyLimit} inputMode="numeric" onChange={(e) => patchGame(id, { dailyLimit: num(e.target.value) })} />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold">Ads per play (1–{MAX_ADS_PER_PLAY})</p>
-                  <Input
-                    value={cfg.games[id].adsPerPlay}
-                    inputMode="numeric"
-                    onChange={(e) => patchGame(id, { adsPerPlay: Math.min(MAX_ADS_PER_PLAY, Math.max(1, num(e.target.value))) })}
-                  />
-                </div>
-              </div>
-              {id === "wheel" && <PrizeTable list={cfg.wheel} fixed multipliers onChange={(wheel) => patch({ wheel })} />}
-              {id === "scratch" && (
-                <>
-                  <p className="text-xs text-muted-foreground">0 coins = no match (a losing spin). Each row is one slot symbol.</p>
-                  <PrizeTable list={cfg.scratch} symbols={SCRATCH_SYMBOLS} onChange={(scratch) => patch({ scratch })} />
-                </>
-              )}
-              {id === "box" && <PrizeTable list={cfg.box} onChange={(box) => patch({ box })} />}
-              {id === "dice" && (
-                <div className="space-y-2">
-                  <p className="text-xs text-muted-foreground">
-                    Prize board players see above the dice. The two dice add up to {DICE_MIN}–{DICE_MAX}; set what each range pays.
-                  </p>
-                  <div className="grid grid-cols-[1fr_1fr_1.4fr_2rem] gap-2 text-[11px] text-muted-foreground">
-                    <span>From total</span>
-                    <span>To total</span>
-                    <span>Coins</span>
-                    <span />
-                  </div>
-                  {cfg.dice.tiers.map((t, i) => {
-                    const setTier = (p: Partial<typeof t>) =>
-                      patch({ dice: { ...cfg.dice, tiers: cfg.dice.tiers.map((x, j) => (j === i ? { ...x, ...p } : x)) } });
-                    const clamp = (v: string) => Math.min(DICE_MAX, Math.max(DICE_MIN, num(v) || DICE_MIN));
-                    return (
-                      <div key={i} className="grid grid-cols-[1fr_1fr_1.4fr_2rem] items-center gap-2">
-                        <Input value={t.min} inputMode="numeric" onChange={(e) => setTier({ min: clamp(e.target.value) })} />
-                        <Input value={t.max} inputMode="numeric" onChange={(e) => setTier({ max: clamp(e.target.value) })} />
-                        <Input value={t.coins} inputMode="numeric" onChange={(e) => setTier({ coins: num(e.target.value) })} />
-                        {cfg.dice.tiers.length > 1 ? (
-                          <button className="text-xs text-destructive" onClick={() => patch({ dice: { ...cfg.dice, tiers: cfg.dice.tiers.filter((_, j) => j !== i) } })}>
-                            ✕
-                          </button>
-                        ) : (
-                          <span />
-                        )}
-                      </div>
-                    );
-                  })}
-                  {cfg.dice.tiers.length < 11 && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        const top = Math.max(...cfg.dice.tiers.map((t) => t.max));
-                        const min = Math.min(DICE_MAX, top + 1);
-                        patch({ dice: { ...cfg.dice, tiers: [...cfg.dice.tiers, { min, max: DICE_MAX, coins: 100 }] } });
-                      }}
-                    >
-                      + Add range
-                    </Button>
-                  )}
-                  {diceGaps(cfg.dice.tiers).length > 0 && (
-                    <p className="text-xs text-amber-600">Totals that pay nothing: {diceGaps(cfg.dice.tiers).join(", ")}</p>
-                  )}
-                  <div>
-                    <p className="text-sm font-semibold">Doubles multiplier</p>
-                    <p className="text-xs text-muted-foreground">Same number on both dice multiplies the prize (1 = no bonus).</p>
-                    <Input value={cfg.dice.doublesMultiplier} inputMode="numeric" onChange={(e) => patch({ dice: { ...cfg.dice, doublesMultiplier: Math.max(1, num(e.target.value)) } })} />
-                  </div>
-                </div>
-              )}
-              {id === "coin" && (
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <p className="text-sm font-semibold">Win coins</p>
-                    <Input value={cfg.coin.winCoins} inputMode="numeric" onChange={(e) => patch({ coin: { ...cfg.coin, winCoins: num(e.target.value) } })} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold">Lose coins</p>
-                    <Input value={cfg.coin.loseCoins} inputMode="numeric" onChange={(e) => patch({ coin: { ...cfg.coin, loseCoins: num(e.target.value) } })} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold">Win chance %</p>
-                    <Input value={cfg.coin.winChancePct} inputMode="numeric" onChange={(e) => patch({ coin: { ...cfg.coin, winChancePct: Math.min(100, num(e.target.value)) } })} />
-                  </div>
-                </div>
-              )}
-              <p className="rounded-lg bg-muted/40 p-2 text-xs">
-                Average win per play: <b>{fmtCoins(Math.round(avg))} coins</b> ≈ {(avg / cfg.coinsPerTon).toFixed(6)} TON
-                {cfg.requireAd && (
-                  <>
-                    {" "}
-                    · {cfg.games[id].adsPerPlay} ad{cfg.games[id].adsPerPlay === 1 ? "" : "s"} per play ={" "}
-                    <b>{fmtCoins(Math.round(avg / cfg.games[id].adsPerPlay))} coins per ad</b>
-                  </>
-                )}
-              </p>
-            </div>
-          </Panel>
-        );
-      })}
+          </div>
+        )}
+      </Panel>
+
+      <Panel>
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="font-display text-lg">🎁 Daily free bet</h3>
+          <Switch checked={cfg.freeBet.enabled} onCheckedChange={(enabled) => patch({ freeBet: { ...cfg.freeBet, enabled } })} />
+        </div>
+        <p className="mb-2 text-xs text-muted-foreground">One free bet per player each day (UTC). They keep only what it wins above the stake.</p>
+        <p className="text-sm font-semibold">Free bet size (coins)</p>
+        <Input value={cfg.freeBet.coins} inputMode="numeric" onChange={(e) => patch({ freeBet: { ...cfg.freeBet, coins: num(e.target.value) } })} />
+      </Panel>
+
+      <Panel>
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="font-display text-lg">💸 Weekly cashback</h3>
+          <Switch checked={cfg.cashback.enabled} onCheckedChange={(enabled) => patch({ cashback: { ...cfg.cashback, enabled } })} />
+        </div>
+        <p className="mb-2 text-xs text-muted-foreground">Players can claim this share of last week's net loss (Monday–Sunday UTC) once. Free bets don't count.</p>
+        <p className="text-sm font-semibold">Cashback %</p>
+        <Input value={cfg.cashback.pct} inputMode="numeric" onChange={(e) => patch({ cashback: { ...cfg.cashback, pct: Math.min(100, num(e.target.value)) } })} />
+      </Panel>
+
+      <RainAdmin passcode={passcode} onErr={onErr} cfg={cfg} patch={patch} />
 
       <Button className="w-full" onClick={save} disabled={busy}>
-        Save TapStar Aviator settings
+        Save Lucky Pilot settings
       </Button>
 
       <Panel>
@@ -1386,5 +1235,51 @@ function AviatorTasksAdmin({
         </div>
       </Panel>
     </>
+  );
+}
+
+/** Coin rain: drop coins that the first players to tap "Catch" get. */
+function RainAdmin({ passcode, onErr, cfg, patch }: { passcode: string; onErr: (e: unknown) => void; cfg: AviatorConfig; patch: (p: Partial<AviatorConfig>) => void }) {
+  const [busy, setBusy] = useState(false);
+  const r = cfg.rain;
+  const start = async () => {
+    const total = r.coinsEach * r.players;
+    if (!window.confirm(`Start a coin rain: ${fmtCoins(r.coinsEach)} coins each for the first ${r.players} players (up to ${fmtCoins(total)} coins) for ${r.minutes} min?`)) return;
+    setBusy(true);
+    try {
+      await adminStartAviatorRainFn({ data: { passcode, initData: tgInit(), coinsEach: r.coinsEach, players: r.players, minutes: r.minutes } });
+      toast.success("Coin rain started. Players see it on the Fly screen now.");
+    } catch (e) {
+      onErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel>
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="font-display text-lg">🌧️ Coin rain</h3>
+        <Switch checked={r.enabled} onCheckedChange={(enabled) => patch({ rain: { ...r, enabled } })} />
+      </div>
+      <p className="mb-3 text-xs text-muted-foreground">Start a rain whenever you like: everyone playing sees a "Catch" button, and the first players to tap it get the coins.</p>
+      <div className="grid grid-cols-3 gap-2">
+        <div>
+          <p className="text-xs font-semibold">Coins each</p>
+          <Input value={r.coinsEach} inputMode="numeric" onChange={(e) => patch({ rain: { ...r, coinsEach: Math.max(1, num(e.target.value)) } })} />
+        </div>
+        <div>
+          <p className="text-xs font-semibold">Players</p>
+          <Input value={r.players} inputMode="numeric" onChange={(e) => patch({ rain: { ...r, players: Math.max(1, num(e.target.value)) } })} />
+        </div>
+        <div>
+          <p className="text-xs font-semibold">Minutes</p>
+          <Input value={r.minutes} inputMode="numeric" onChange={(e) => patch({ rain: { ...r, minutes: Math.max(1, num(e.target.value)) } })} />
+        </div>
+      </div>
+      <Button className="mt-3 w-full" variant="secondary" disabled={busy || !r.enabled} onClick={start}>
+        Start coin rain now ({fmtCoins(r.coinsEach * r.players)} coins)
+      </Button>
+      <p className="mt-1 text-[11px] text-muted-foreground">Uses the numbers above; save settings to keep them as defaults.</p>
+    </Panel>
   );
 }
