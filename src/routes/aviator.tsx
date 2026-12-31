@@ -939,7 +939,12 @@ type TickerItem = Home["proofs"]["ticker"][number];
 function WithdrawTicker({ initial, minCoins, coinsPerTon, unit }: { initial: TickerItem[]; minCoins: number; coinsPerTon: number; unit: string }) {
   const u = unit ? ` ${unit}` : "";
   const [items, setItems] = useState<TickerItem[]>(initial);
-  const [activeIndex, setActiveIndex] = useState(0);
+  // Every device follows the same Unix-time slot; reloads and late joins do not reset it.
+  const [sharedNow, setSharedNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setSharedNow(Date.now()), 100);
+    return () => clearInterval(t);
+  }, []);
   useEffect(() => setItems(initial), [initial]);
   useEffect(() => {
     const t = setInterval(() => {
@@ -954,12 +959,9 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon, unit }: { initial: Tic
     text: <><span className="text-[#ff6b85]">✈</span> <b className="text-white">{w.name}</b> withdrew <b className="text-amber-200">{w.coins > 0 ? `${fmtCoins(w.coins)}${u}` : `${w.ton} TON`}</b>{w.coins > 0 && w.ton > 0 && <span className="text-white/70"> ({w.ton} TON)</span>}</>,
   })) : [{ key: "min", text: <>💎 Withdraw from <b className="text-amber-200">{fmtCoins(minCoins)}{u}</b>{minTon > 0 && <span className="text-white/70"> ({minTon} TON)</span>}</> }];
 
-  useEffect(() => {
-    if (lines.length < 2) return;
-    const t = setInterval(() => setActiveIndex((i) => (i + 1) % lines.length), 5000);
-    return () => clearInterval(t);
-  }, [lines.length]);
-  const active = lines[activeIndex % lines.length];
+  const tickerSlot = Math.floor(sharedNow / 5000);
+  const active = lines[tickerSlot % lines.length];
+  const animationElapsed = (sharedNow % 5000) / 1000;
 
   return (
     <div className="-mx-4 mb-3 px-4" aria-label="Recent withdrawals" aria-live="polite">
@@ -967,7 +969,7 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon, unit }: { initial: Tic
         <div className="mb-1 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[.2em] text-[#ff6b85]">
           <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#ff2d55]" /> Live payouts
         </div>
-        <div key={active.key} className="min-h-5 text-xs font-semibold text-white aviator-proof-flip">
+        <div key={`${active.key}-${tickerSlot}`} style={{ animationDelay: `-${animationElapsed}s` }} className="min-h-5 text-xs font-semibold text-white aviator-proof-flip">
           {active.text}
         </div>
       </div>
