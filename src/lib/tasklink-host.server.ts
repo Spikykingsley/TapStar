@@ -1,4 +1,4 @@
-// App tasks — what is special about TapStar: its parts (TapStar, Spin, Casino, Arcade),
+// App tasks — what is special about TapStar: its parts (TapStar, Spin, Casino, Arcade, Aviator),
 // the goals other apps can check here, how players sign in and how coins are paid.
 import type { TaskGoal } from "./tasklink";
 import { countRows, taskLinkDb as db, type TgPlayer } from "./tasklink.server";
@@ -8,6 +8,7 @@ const SPACES = [
   { id: "spin", name: "Perfect Spin" },
   { id: "casino", name: "Casino" },
   { id: "arcade", name: "Arcade" },
+  { id: "aviator", name: "Lucky Pilot" },
 ];
 
 const ARCADE_GAMES: Record<string, string> = { stack: "Stack Tower", slice: "Fruit Slice", flappy: "Flappy Ninja", merge: "2048", snake: "Snake" };
@@ -22,6 +23,7 @@ const GOALS: TaskGoal[] = [
   { id: "spin.plays", label: "Games played in Perfect Spin", kind: "count" },
   { id: "casino.plays", label: "Games played in Casino", kind: "count" },
   { id: "arcade.plays", label: "Games played in Arcade", kind: "count" },
+  { id: "aviator.plays", label: "Rounds played in Lucky Pilot", kind: "count" },
   ...Object.entries(ARCADE_GAMES).map(([id, name]) => ({ id: `arcade.best.${id}`, label: `Best ${name} score in Arcade`, kind: "reach" as const })),
 ];
 
@@ -30,7 +32,7 @@ async function profile(tg: number): Promise<{ id: string; level: number; total_e
   return rows?.[0] ?? null;
 }
 
-async function spacePlays(space: "spin" | "casino" | "arcade", tg: number): Promise<number | null> {
+async function spacePlays(space: "spin" | "casino" | "arcade" | "aviator", tg: number): Promise<number | null> {
   const rows = (await db(`${space}_players?tg_id=eq.${tg}&select=state&limit=1`)) as Array<{ state: unknown }> | null;
   if (!rows?.[0]) return null;
   if (space === "spin") {
@@ -40,6 +42,10 @@ async function spacePlays(space: "spin" | "casino" | "arcade", tg: number): Prom
   if (space === "casino") {
     const m = await import("./casino");
     return m.totalCasinoPlays(m.parseCasinoState(rows[0].state));
+  }
+  if (space === "aviator") {
+    const m = await import("./aviator");
+    return m.totalAviatorPlays(m.parseAviatorState(rows[0].state));
   }
   const m = await import("./arcade");
   return m.totalArcadePlays(m.parseArcadeState(rows[0].state));
@@ -77,6 +83,7 @@ export const host = {
     if (goal === "spin.plays") return spacePlays("spin", tg);
     if (goal === "casino.plays") return spacePlays("casino", tg);
     if (goal === "arcade.plays") return spacePlays("arcade", tg);
+    if (goal === "aviator.plays") return spacePlays("aviator", tg);
     const game = /^arcade\.best\.([a-z0-9]+)$/.exec(goal)?.[1];
     if (game && ARCADE_GAMES[game]) {
       const rows = (await db(
@@ -97,6 +104,7 @@ export const host = {
     if (space === "spin") return (await import("./spin-host.server")).requireUser(initData);
     if (space === "casino") return (await import("./casino-host.server")).requireUser(initData);
     if (space === "arcade") return (await import("./arcade-host.server")).requireUser(initData);
+    if (space === "aviator") return (await import("./aviator-host.server")).requireUser(initData);
     throw new Error("Unknown part of the app.");
   },
 
@@ -114,6 +122,7 @@ export const host = {
     if (space === "spin") return (await import("./spin.server")).creditAppTaskCoins(user, coins);
     if (space === "casino") return (await import("./casino.server")).creditAppTaskCoins(user, coins);
     if (space === "arcade") return (await import("./arcade.server")).creditAppTaskCoins(user, coins);
+    if (space === "aviator") return (await import("./aviator.server")).creditAppTaskCoins(user, coins);
     throw new Error("Unknown part of the app.");
   },
 };
