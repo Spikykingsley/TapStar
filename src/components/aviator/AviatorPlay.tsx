@@ -52,7 +52,6 @@ export function AviatorPlay({
   /** Latest server time at which the current round was confirmed still flying. */
   const safe = useRef<{ id: number; at: number }>({ id: 0, at: 0 });
   const [now, setNow] = useState(() => Date.now());
-  const [proofRound, setProofRound] = useState<number | null>(null);
   const [list, setList] = useState<"all" | "mine" | "top">("all");
   const [bigWin, setBigWin] = useState<{ win: number; mult: number } | null>(null);
   const liveRef = useRef<Live | null>(null);
@@ -155,7 +154,7 @@ export function AviatorPlay({
 
   return (
     <div className="space-y-3">
-      {live && live.history.length > 0 && <History items={live.history} onPick={setProofRound} />}
+      {live && live.history.length > 0 && <History items={live.history} />}
 
       <Sky track={track} phase={phase} mult={mult} round={r ?? null} now={now} flightAt={shownAt} betSeconds={config.flight.betSeconds} />
 
@@ -215,18 +214,10 @@ export function AviatorPlay({
           ))}
         </div>
         {list === "all" && <AllBets bets={live?.bets ?? []} mult={mult} phase={phase} />}
-        {list === "mine" && <MyBets initData={initData} onProof={setProofRound} roundKey={r?.id ?? 0} />}
-        {list === "top" && <TopWins onProof={setProofRound} />}
+        {list === "mine" && <MyBets initData={initData} roundKey={r?.id ?? 0} />}
+        {list === "top" && <TopWins />}
       </section>
 
-      <button
-        onClick={() => r && setProofRound(r.crashed ? r.id : live?.history[0]?.id ?? r.id)}
-        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 py-2.5 text-xs font-bold text-emerald-200"
-      >
-        🛡️ Provably fair · check any round
-      </button>
-
-      {proofRound !== null && <FairnessModal round={proofRound} onClose={() => setProofRound(null)} />}
       {bigWin && <BigWin {...bigWin} onClose={() => setBigWin(null)} />}
     </div>
   );
@@ -234,13 +225,13 @@ export function AviatorPlay({
 
 /* ---------- Round history strip ---------- */
 
-function History({ items, onPick }: { items: Array<{ id: number; crash: number }>; onPick: (id: number) => void }) {
+function History({ items }: { items: Array<{ id: number; crash: number }> }) {
   return (
     <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {items.map((h) => (
-        <button key={h.id} onClick={() => onPick(h.id)} className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-black tabular-nums ${multTone(h.crash)}`}>
+        <span key={h.id} className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-black tabular-nums ${multTone(h.crash)}`}>
           {fmtX(h.crash)}
-        </button>
+        </span>
       ))}
     </div>
   );
@@ -660,7 +651,7 @@ function AllBets({ bets, mult, phase }: { bets: Live["bets"]; mult: number; phas
   );
 }
 
-function MyBets({ initData, onProof, roundKey }: { initData: string; onProof: (id: number) => void; roundKey: number }) {
+function MyBets({ initData, roundKey }: { initData: string; roundKey: number }) {
   const [rows, setRows] = useState<Awaited<ReturnType<typeof aviatorMyBetsFn>> | null>(null);
   useEffect(() => {
     aviatorMyBetsFn({ data: { initData } }).then(setRows).catch(() => setRows([]));
@@ -673,7 +664,7 @@ function MyBets({ initData, onProof, roundKey }: { initData: string; onProof: (i
         const won = b.mult !== null;
         const settled = b.crash !== null;
         return (
-          <button key={b.id} onClick={() => onProof(b.round)} className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-1.5 text-left text-xs">
+          <div key={b.id} className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-1.5 text-left text-xs">
             <span className="text-[10px] text-slate-500">
               {new Date(b.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </span>
@@ -683,14 +674,14 @@ function MyBets({ initData, onProof, roundKey }: { initData: string; onProof: (i
             <span className={`font-bold tabular-nums ${won ? "text-emerald-300" : settled ? "text-rose-300/80" : "text-slate-400"}`}>
               {won ? `+${fmtCoins(b.win)} · ${fmtX(b.mult!)}` : settled ? "Lost" : "In flight"}
             </span>
-          </button>
+          </div>
         );
       })}
     </div>
   );
 }
 
-function TopWins({ onProof }: { onProof: (id: number) => void }) {
+function TopWins() {
   const [period, setPeriod] = useState<"day" | "week">("day");
   const [rows, setRows] = useState<Awaited<ReturnType<typeof aviatorTopFn>> | null>(null);
   useEffect(() => {
@@ -713,7 +704,7 @@ function TopWins({ onProof }: { onProof: (id: number) => void }) {
       ) : (
         <div className="max-h-72 space-y-1 overflow-y-auto">
           {rows.map((w, i) => (
-            <button key={i} onClick={() => onProof(w.round)} className="grid w-full grid-cols-[22px_1fr_auto] items-center gap-2 rounded-xl bg-white/[0.03] px-3 py-1.5 text-left text-xs">
+            <div key={i} className="grid w-full grid-cols-[22px_1fr_auto] items-center gap-2 rounded-xl bg-white/[0.03] px-3 py-1.5 text-left text-xs">
               <span className="font-display text-sm text-amber-300">{i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span>
               <span className="truncate font-semibold text-slate-200">
                 {w.name} <span className="text-[10px] text-slate-500">bet {fmtCoins(w.stake)}</span>
@@ -721,7 +712,7 @@ function TopWins({ onProof }: { onProof: (id: number) => void }) {
               <span className="text-right font-bold tabular-nums text-emerald-300">
                 +{fmtCoins(w.win)} <span className={`ml-1 rounded-full border px-1.5 text-[9px] ${multTone(w.mult)}`}>{fmtX(w.mult)}</span>
               </span>
-            </button>
+            </div>
           ))}
         </div>
       )}
