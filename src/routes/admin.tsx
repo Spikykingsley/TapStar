@@ -18,6 +18,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SpinAdminPanel } from "@/components/admin/SpinAdminPanel";
 import { CasinoAdminPanel } from "@/components/admin/CasinoAdminPanel";
 import { ArcadeAdminPanel } from "@/components/admin/ArcadeAdminPanel";
+import { AviatorAdminPanel } from "@/components/admin/AviatorAdminPanel";
 import { AppTasksAdmin } from "@/components/tasklink/AppTasksAdmin";
 import { Switch } from "@/components/ui/switch";
 import { useTelegram } from "@/hooks/useTelegram";
@@ -175,10 +176,13 @@ function AdminPage() {
             <TabsTrigger value="proofs">Proofs</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
           </TabsList>
-          <TabsList className="mt-2 grid w-full grid-cols-5">
+          <TabsList className="mt-2 grid w-full grid-cols-4">
             <TabsTrigger value="spin">Spin</TabsTrigger>
             <TabsTrigger value="casino">Casino</TabsTrigger>
             <TabsTrigger value="arcade">Arcade</TabsTrigger>
+            <TabsTrigger value="aviator">Aviator</TabsTrigger>
+          </TabsList>
+          <TabsList className="mt-2 grid w-full grid-cols-3">
             <TabsTrigger value="apptasks">App tasks</TabsTrigger>
             <TabsTrigger value="ai">AI</TabsTrigger>
             <TabsTrigger value="team">Team</TabsTrigger>
@@ -232,6 +236,9 @@ function AdminPage() {
           </TabsContent>
           <TabsContent value="arcade" className="mt-4 space-y-3">
             <ArcadeAdminPanel passcode="" onErr={(e) => toast.error(e instanceof Error ? e.message : String(e))} />
+          </TabsContent>
+          <TabsContent value="aviator" className="mt-4 space-y-3">
+            <AviatorAdminPanel passcode="" onErr={(e) => toast.error(e instanceof Error ? e.message : String(e))} />
           </TabsContent>
           <TabsContent value="apptasks" className="mt-4 space-y-3">
             <AppTasksAdmin initData={tg.initData} />

@@ -84,3 +84,13 @@ TapStar Arcade is a third space like Perfect Spin and Casino, opened by its own 
 Scores are played on the phone and checked by the server (one game at a time, highest believable score, fastest believable scoring speed). A skilled cheater could still send a fake score below those limits, so keep the per-game coin cap and prizes sensible.
 
 Player invite links: `https://t.me/<ArcadeBotUsername>?startapp=ref_<player id>`.
+
+## Lucky Pilot (`/aviator`)
+
+Lucky Pilot is an Aviator-style crash game space like Perfect Spin, Casino and Arcade, opened by its own Telegram bot, with its own players, coins, TON top-ups and TON withdrawals, managed in **Admin → Aviator**. Rounds run on their own: a betting countdown, then the plane takes off and the multiplier climbs until it crashes. Players can place two bets per round, cash out by hand or automatically, and check each round's crash point (provably fair: HMAC-SHA256 of the round seed).
+
+1. Run `supabase/migrations/20261231010000_aviator.sql` once in the Supabase SQL Editor.
+2. Create a bot in BotFather and set its Mini App URL to `https://<your-app>/aviator` (Admin → Aviator shows the exact link).
+3. In Admin → Aviator, enter the bot ID and username, the TON wallet for top-ups, and the coin rates.
+4. Optional: set `AVIATOR_BOT_ID` as a server variable instead of entering the bot ID in Admin.
+
