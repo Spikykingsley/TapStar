@@ -939,7 +939,7 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon, unit }: { initial: Tic
   const minTon = coinsToTon(minCoins, coinsPerTon);
   const lines = items.length > 0 ? items.map((w) => ({
     key: String(w.id),
-    text: <><span className="text-emerald-200">✦</span> <b className="text-emerald-200">{w.name}</b> withdrew <b className="text-amber-200">{w.coins > 0 ? `${fmtCoins(w.coins)}${u}` : `${w.ton} TON`}</b>{w.coins > 0 && w.ton > 0 && <span className="text-white/70"> ({w.ton} TON)</span>}</>,
+    text: <><span className="text-[#ff6b85]">✈</span> <b className="text-white">{w.name}</b> withdrew <b className="text-amber-200">{w.coins > 0 ? `${fmtCoins(w.coins)}${u}` : `${w.ton} TON`}</b>{w.coins > 0 && w.ton > 0 && <span className="text-white/70"> ({w.ton} TON)</span>}</>,
   })) : [{ key: "min", text: <>💎 Withdraw from <b className="text-amber-200">{fmtCoins(minCoins)}{u}</b>{minTon > 0 && <span className="text-white/70"> ({minTon} TON)</span>}</> }];
 
   useEffect(() => {
@@ -950,10 +950,10 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon, unit }: { initial: Tic
   const active = lines[activeIndex % lines.length];
 
   return (
-    <div className="-mx-4 mb-4 px-4 py-2" aria-label="Recent withdrawals" aria-live="polite">
-      <div className="overflow-hidden rounded-xl border border-emerald-300/40 bg-gradient-to-r from-[#061c16] via-[#0e3b2f] to-[#061c16] shadow-[0_0_18px_rgba(52,211,153,.12)] px-3 py-3">
-        <div className="mb-1 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[.2em] text-emerald-200">
-          ♠ Aviator payout reveal
+    <div className="-mx-4 mb-3 px-4" aria-label="Recent withdrawals" aria-live="polite">
+      <div className="overflow-hidden rounded-xl border border-white/10 bg-gradient-to-r from-[#0b1026] via-[#151d45] to-[#0b1026] px-3 py-2.5">
+        <div className="mb-1 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-[.2em] text-[#ff6b85]">
+          <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#ff2d55]" /> Live payouts
         </div>
         <div key={active.key} className="min-h-5 text-xs font-semibold text-white aviator-proof-flip">
           {active.text}
@@ -963,11 +963,11 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon, unit }: { initial: Tic
   );
 }function ProofBanner({ url, onOpen }: { url: string; onOpen?: () => void }) {
   return (
-    <section className="rounded-[24px] border border-emerald-300/40 bg-gradient-to-r from-emerald-500/15 via-violet-950/60 to-emerald-500/10 p-4">
+    <section className="rounded-[24px] border border-white/10 bg-gradient-to-r from-[#151d45] to-[#0b1026] p-4">
       <div className="flex items-center gap-3">
         <AviatorChip className="h-11 w-11 shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="font-display text-base text-emerald-200">🛡️ Official Payout Proofs</p>
+          <p className="font-display text-base text-white">🛡️ Official payout proofs</p>
           <p className="text-[11px] leading-relaxed text-violet-100/80">
             Every TON withdrawal is sent on the TON blockchain{url ? " and posted to our public Telegram channel" : ""} with its transaction link.
           </p>
@@ -980,7 +980,7 @@ function WithdrawTicker({ initial, minCoins, coinsPerTon, unit }: { initial: Tic
           </button>
         )}
         {url && (
-          <a href={url} target="_blank" rel="noopener noreferrer" className="rounded-full bg-emerald-400/20 px-3.5 py-1.5 text-[11px] font-bold text-emerald-100">
+          <a href={url} target="_blank" rel="noopener noreferrer" className="rounded-full bg-[#ff2d55]/20 px-3.5 py-1.5 text-[11px] font-bold text-[#ffb3c1]">
             View payout channel ↗
           </a>
         )}
@@ -1129,7 +1129,7 @@ function WatchAds({
 function PublicPayouts({ list, url, coinsPerTon }: { list: Home["proofs"]["payouts"]; url: string; coinsPerTon: number }) {
   return (
     <div>
-      <p className="mb-3 text-[11px] text-violet-200/70">Historical verified Ninja Turtle payouts and current aviator payouts. Ninja Turtle amounts remain in Mutagen; every receipt includes its TON transaction link.</p>
+      <p className="mb-3 text-[11px] text-violet-200/70">Every paid withdrawal, with its TON transaction link.</p>
       {list.length === 0 ? (
         <p className="rounded-2xl bg-white/5 p-3 text-center text-sm text-violet-100/70">
           The first payouts will show here.
