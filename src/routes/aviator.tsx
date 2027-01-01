@@ -16,6 +16,7 @@ import { AviatorTasks } from "@/components/aviator/AviatorTasks";
 import { AviatorGames } from "@/components/aviator/AviatorGames";
 import { AppTasks, useAppTaskCount } from "@/components/tasklink/AppTasks";
 import { AviatorChip } from "@/components/aviator/AviatorChip";
+import { useSoundMode, type SoundMode } from "@/lib/aviator-sound";
 import {
   AVIATOR_GAME_IDS,
   AVIATOR_GAME_INFO,
@@ -243,6 +244,8 @@ function AviatorPage() {
               </div>
             </div>
             {home?.player && (
+              <div className="flex shrink-0 items-center gap-2">
+              <SoundToggle />
               <button
                 onClick={() => setTab("wallet")}
                 className="shrink-0 rounded-2xl border border-white/10 bg-[#0b1026]/90 px-3 py-1.5 text-right shadow-[0_6px_20px_rgba(0,0,0,0.5)]"
@@ -253,6 +256,7 @@ function AviatorPage() {
                 </p>
                 <p className="text-[10px] font-semibold tracking-wide text-slate-400">TON balance</p>
               </button>
+              </div>
             )}
           </header>
         )}
@@ -1368,5 +1372,27 @@ function PlanePicker({ planes, value, onChange }: { planes: import("@/lib/aviato
         );
       })}
     </div>
+  );
+}
+
+/** Music and sound switch: All sound → Sounds only → Off. Saved on this phone. */
+function SoundToggle() {
+  const [mode, setMode] = useSoundMode();
+  const next: Record<SoundMode, SoundMode> = { all: "sfx", sfx: "off", off: "all" };
+  const label: Record<SoundMode, string> = { all: "Music and sounds on", sfx: "Music off, sounds on", off: "All sound off" };
+  const icon: Record<SoundMode, string> = { all: "🔊", sfx: "🔉", off: "🔇" };
+  return (
+    <button
+      onClick={() => {
+        const m = next[mode];
+        setMode(m);
+        toast(label[m], { duration: 1500 });
+      }}
+      aria-label={label[mode]}
+      title={label[mode]}
+      className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-[#0b1026]/90 text-lg shadow-[0_6px_20px_rgba(0,0,0,0.5)]"
+    >
+      {icon[mode]}
+    </button>
   );
 }
