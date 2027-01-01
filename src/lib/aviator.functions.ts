@@ -505,6 +505,7 @@ export const startAviatorBetGameFn = createServerFn({ method: "POST" })
       : g === "plinko" ? { game: "plinko" as const, risk: data.risk as any }
       : g === "limbo" ? { game: "limbo" as const, target: data.target }
       : g === "balloon" ? { game: "balloon" as const }
+      : g === "tictactoe" ? { game: "tictactoe" as const, level: (data.level === "hard" ? "hard" : "normal") as "normal" | "hard" }
       : null;
     if (!start) throw new Error("Unknown game.");
     return s.startBetGame(await user(data.initData), start, data.stake);

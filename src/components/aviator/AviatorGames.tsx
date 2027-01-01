@@ -1,4 +1,4 @@
-// Games tab: Balloon Bomb, Tower Rush, Mines, Plinko, Chicken Road and Limbo.
+// Games tab: Balloon Bomb, Tower Rush, Mines, Plinko, Chicken Road, Limbo and Tic Tac Toe.
 // Bets are typed in TON with a point (0.2, 1.2, 5.2). The server draws every outcome.
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -17,6 +17,9 @@ import {
   PLINKO_ROWS,
   TOWER_FLOORS,
   TOWER_LEVELS,
+  TTT_LEVELS,
+  TTT_LEVEL_NAMES,
+  defaultTtt,
   balloonMult,
   chickenMult,
   fmtCoins,
@@ -31,6 +34,7 @@ import {
   type LiveBetGame,
   type PlinkoRisk,
   type TowerLevel,
+  type TttLevel,
 } from "@/lib/aviator";
 
 type Outcome = Awaited<ReturnType<typeof startAviatorBetGameFn>>;
@@ -125,6 +129,10 @@ function GameScreen({
   const [mines, setMines] = useState(3);
   const [risk, setRisk] = useState<PlinkoRisk>("medium");
   const [target, setTarget] = useState("2.00");
+  const tttCfg = g.ttt ?? defaultTtt();
+  const tttOn = TTT_LEVELS.filter((l) => tttCfg[l].enabled);
+  const [tttPick, setTtt] = useState<TttLevel>("normal");
+  const ttt: TttLevel = tttOn.includes(tttPick) ? tttPick : tttOn[0] ?? "normal";
   const [live, setLive] = useState<LiveBetGame | undefined>(liveInit);
   const [last, setLast] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
@@ -141,7 +149,13 @@ function GameScreen({
     onPlayer(r.player);
     setLast(r);
     setLive(r.over ? undefined : r.live);
-    if (r.over) {
+    if (r.over && r.reveal?.ttt) {
+      const res = r.reveal.ttt.result;
+      lpSound().sfx(res === "win" ? "win" : "lose");
+      if (res === "win") toast.success(`${info.emoji} You won ${fmtCoins(r.win)} TON (${fmtX(r.mult)})`);
+      else if (res === "draw") toast(`🤝 Draw. ${r.win > 0 ? `You get back ${fmtCoins(r.win)} TON.` : "No win this time."}`);
+      else toast.error(`${info.emoji} The computer won. You played ${fmtCoins(r.stake)} TON.`);
+    } else if (r.over) {
       lpSound().sfx(r.win > 0 ? "win" : "lose");
       if (r.win > 0) toast.success(`${info.emoji} You won ${fmtCoins(r.win)} TON (${fmtX(r.mult)})`);
       else toast.error(`${info.emoji} No win this time. You played ${fmtCoins(r.stake)} TON.`);
@@ -153,6 +167,7 @@ function GameScreen({
     if (stake < g.minBet) return toast.error(`The smallest bet is ${fmtCoins(g.minBet)} TON.`);
     if (g.maxBet > 0 && stake > g.maxBet) return toast.error(`The biggest bet is ${fmtCoins(g.maxBet)} TON.`);
     if (stake > coins) return toast.error("Not enough TON for this bet.", { action: { label: "Top up", onClick: onBuy } });
+    if (id === "tictactoe" && tttOn.length === 0) return toast.error("Tic Tac Toe is closed right now.");
     setBusy(true);
     setLast(null);
     lpSound().sfx(id === "plinko" ? "drop" : "bet");
@@ -162,7 +177,7 @@ function GameScreen({
           initData,
           game: id,
           stake,
-          level: id === "tower" ? tower : chicken,
+          level: id === "tower" ? tower : id === "tictactoe" ? ttt : chicken,
           mines,
           risk,
           target: Number(target) || 2,
@@ -183,11 +198,15 @@ function GameScreen({
     if (type === "pump") lpSound().sfx("pump", level);
     else if (type === "step") lpSound().sfx("step", level);
     else if (type === "pick") lpSound().sfx("pick", index);
+    // Show the player's ✕ at once while the computer answers.
+    if (id === "tictactoe" && live && type === "pick") setLive({ ...live, picks: live.picks.map((c, i) => (i === index ? 1 : c)) });
+    const before = live;
     try {
       apply(await aviatorBetGameMoveFn({ data: { initData, type, index } }));
     } catch (e) {
       toast.error(errText(e));
       if (/already ended/i.test(errText(e))) setLive(undefined);
+      else if (id === "tictactoe") setLive(before);
     } finally {
       setBusy(false);
     }
@@ -200,6 +219,7 @@ function GameScreen({
     if (!live) return null;
     if (live.game === "balloon") return balloonMult(live.step + 1);
     if (live.game === "tower") return towerMult(live.mode as TowerLevel, live.step + 1, g.payoutPct);
+    if (live.game === "tictactoe") return null;
     if (live.game === "mines") return minesMult(Number(live.mode), live.step + 1, g.payoutPct);
     return chickenMult(live.mode as ChickenLevel, live.step + 1, g.payoutPct);
   })();
@@ -221,9 +241,10 @@ function GameScreen({
         {id === "mines" && <MinesBoard live={shown} ended={ended} busy={busy} onPick={(i) => move("pick", i)} />}
         {id === "chicken" && <ChickenBoard live={shown} ended={ended} level={(shown?.mode as ChickenLevel) || chicken} payoutPct={g.payoutPct} />}
         {id === "plinko" && <PlinkoBoard table={plinkoTable(risk, g.payoutPct)} last={last} />}
+        {id === "tictactoe" && <TttBoard live={shown} ended={ended} busy={busy} onPick={(i) => move("pick", i)} />}
         {id === "limbo" && <LimboBoard last={last} target={Number(target) || 2} payoutPct={g.payoutPct} />}
 
-        {running && live && (
+        {running && live && id !== "tictactoe" && (
           <div className="mt-3 grid grid-cols-2 gap-2">
             {(id === "balloon" || id === "chicken") && (
               <button disabled={busy} onClick={() => move(id === "balloon" ? "pump" : "step")} className="rounded-2xl bg-white/10 py-3 font-display text-base disabled:opacity-50">
@@ -247,6 +268,14 @@ function GameScreen({
         <section className="space-y-3 rounded-[26px] border border-white/10 bg-[#0b1026]/90 p-4">
           {id === "tower" && <Choice label="Level" value={tower} options={Object.entries(TOWER_LEVELS).map(([k, v]) => [k, v.label])} onChange={(v) => setTower(v as TowerLevel)} />}
           {id === "chicken" && <Choice label="Level" value={chicken} options={Object.entries(CHICKEN_LEVELS).map(([k, v]) => [k, v.label])} onChange={(v) => setChicken(v as ChickenLevel)} />}
+          {id === "tictactoe" && tttOn.length > 0 && (
+            <div>
+              <Choice label="Level" value={ttt} options={tttOn.map((l) => [l, TTT_LEVEL_NAMES[l]])} onChange={(v) => setTtt(v as TttLevel)} />
+              <p className="mt-1.5 text-[11px] text-slate-400">
+                Win pays {fmtX(tttCfg[ttt].win)} · Draw {tttCfg[ttt].draw > 0 ? `pays ${fmtX(tttCfg[ttt].draw)}` : "loses the bet"} · Lose and the bet is gone
+              </p>
+            </div>
+          )}
           {id === "plinko" && <Choice label="Risk" value={risk} options={Object.entries(PLINKO_RISKS)} onChange={(v) => setRisk(v as PlinkoRisk)} />}
           {id === "mines" && <Choice label="Mines" value={String(mines)} options={[1, 3, 5, 10, 20].map((n) => [String(n), String(n)])} onChange={(v) => setMines(Number(v))} />}
           {id === "limbo" && (
@@ -481,6 +510,45 @@ function LimboBoard({ last, target, payoutPct }: { last: Outcome | null; target:
         Target {fmtX(r?.target ?? target)} · win chance {Math.min(99, payoutPct / Math.max(LIMBO_MIN, r?.target ?? target)).toFixed(2)}%
       </p>
       <ResultLine ended={r ? last : null} />
+    </div>
+  );
+}
+
+function TttBoard({ live, ended, busy, onPick }: { live?: LiveBetGame; ended: Outcome | null; busy: boolean; onPick: (i: number) => void }) {
+  const board = live?.picks?.length === 9 ? live.picks : Array(9).fill(0);
+  const res = ended?.reveal?.ttt;
+  const line = res?.line ?? [];
+  const playing = !!live && !ended;
+  return (
+    <div>
+      <div className="mx-auto grid max-w-[300px] grid-cols-3 gap-2">
+        {board.map((c, i) => (
+          <button
+            key={i}
+            aria-label={c === 1 ? "X" : c === 2 ? "O" : `Square ${i + 1}`}
+            disabled={!playing || c !== 0 || busy}
+            onClick={() => onPick(i)}
+            className={`flex aspect-square items-center justify-center rounded-2xl font-display text-5xl transition ${
+              line.includes(i) ? (res?.result === "win" ? "bg-emerald-500/40" : "bg-rose-500/40") : playing && c === 0 ? "bg-white/10 active:scale-95" : "bg-white/5"
+            }`}
+          >
+            {c === 1 && <span className="text-amber-300 drop-shadow-[0_0_12px_rgba(252,211,77,0.6)]">✕</span>}
+            {c === 2 && <span className="text-sky-300 drop-shadow-[0_0_12px_rgba(125,211,252,0.6)]">◯</span>}
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-center text-sm text-slate-400">
+        {playing ? (busy ? "The computer is thinking…" : "Your turn. You are ✕.") : !ended ? "You are ✕ and go first. Get three in a row to win." : ""}
+      </p>
+      {res && (
+        <p className={`mt-1 text-center font-display text-lg ${res.result === "win" ? "text-emerald-300" : res.result === "draw" ? "text-amber-200" : "text-rose-300"}`}>
+          {res.result === "win"
+            ? `You win! +${fmtCoins(ended!.win)} TON · ${fmtX(ended!.mult)}`
+            : res.result === "draw"
+              ? `Draw${ended!.win > 0 ? ` · ${fmtCoins(ended!.win)} TON back` : ""}`
+              : `The computer wins · Lost ${fmtCoins(ended!.stake)} TON`}
+        </p>
+      )}
     </div>
   );
 }

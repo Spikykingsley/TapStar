@@ -37,6 +37,7 @@ const THEMES: Record<string, Theme> = {
   plinko: { bpm: 124, root: 62, scale: PENTA, chords: [0, 3, 4, 3], lead: "triangle", pad: "sine", density: 0.75, drums: "shuffle", seed: 83 },
   chicken: { bpm: 136, root: 58, scale: MAJOR, chords: [0, 3, 4, 0], lead: "square", pad: "triangle", density: 0.65, drums: "shuffle", seed: 97 },
   limbo: { bpm: 104, root: 51, scale: DORIAN, chords: [0, 4, 3, 6], lead: "sawtooth", pad: "sine", density: 0.5, drums: "drive", seed: 101 },
+  tictactoe: { bpm: 108, root: 56, scale: PENTA, chords: [0, 5, 3, 4], lead: "triangle", pad: "sine", density: 0.5, drums: "soft", seed: 113 },
 };
 
 const KEY = "lp-sound";

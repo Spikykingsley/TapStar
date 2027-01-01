@@ -1,9 +1,9 @@
-// The six bet games on Aviator's Games tab. Pure code (no server or browser parts), shared by both.
+// The bet games on Aviator's Games tab. Pure code (no server or browser parts), shared by both.
 // Every amount is in stored units (see setAviatorUnits in ./aviator): the screens show them as TON.
 // The server draws every outcome; the secret part of a running game never leaves the server.
 
-export type BetGameId = "balloon" | "tower" | "mines" | "plinko" | "chicken" | "limbo";
-export const BET_GAME_IDS: BetGameId[] = ["balloon", "tower", "mines", "plinko", "chicken", "limbo"];
+export type BetGameId = "balloon" | "tower" | "mines" | "plinko" | "chicken" | "limbo" | "tictactoe";
+export const BET_GAME_IDS: BetGameId[] = ["balloon", "tower", "mines", "plinko", "chicken", "limbo", "tictactoe"];
 
 export const BET_GAME_INFO: Record<BetGameId, { name: string; emoji: string; blurb: string }> = {
   balloon: { name: "Balloon Bomb", emoji: "🎈", blurb: "Pump the balloon and cash out before it pops" },
@@ -12,6 +12,7 @@ export const BET_GAME_INFO: Record<BetGameId, { name: string; emoji: string; blu
   plinko: { name: "Plinko", emoji: "🔵", blurb: "Drop the ball and land on a multiplier" },
   chicken: { name: "Chicken Road", emoji: "🐔", blurb: "Cross lane by lane before you get hit" },
   limbo: { name: "Limbo", emoji: "🚀", blurb: "Pick a target and see if the rocket goes past it" },
+  tictactoe: { name: "Tic Tac Toe", emoji: "❌", blurb: "Get three in a row before the computer does" },
 };
 
 export interface BetGameSettings {
@@ -24,6 +25,140 @@ export interface BetGameSettings {
   payoutPct: number;
   /** Most one bet can win, in units (0 = no limit). */
   maxWin: number;
+  /** Tic Tac Toe only: the Normal and Hard levels the admin sets. */
+  ttt?: Record<TttLevel, TttLevelSettings>;
+}
+
+/* ---------- Tic Tac Toe levels ---------- */
+
+export type TttLevel = "normal" | "hard";
+export const TTT_LEVELS: TttLevel[] = ["normal", "hard"];
+export const TTT_LEVEL_NAMES: Record<TttLevel, string> = { normal: "Normal", hard: "Hard" };
+
+export interface TttLevelSettings {
+  enabled: boolean;
+  /** Chance (0–100 %) that the computer plays its best move; otherwise it plays a random free cell. */
+  smart: number;
+  /** Multiplier paid when the player wins. */
+  win: number;
+  /** Multiplier paid on a draw (0 = the stake is lost). */
+  draw: number;
+}
+
+export function defaultTtt(): Record<TttLevel, TttLevelSettings> {
+  return {
+    normal: { enabled: true, smart: 85, win: 1.8, draw: 0.5 },
+    hard: { enabled: true, smart: 95, win: 4, draw: 0.5 },
+  };
+}
+
+function normalizeTtt(raw: unknown): Record<TttLevel, TttLevelSettings> {
+  const d = defaultTtt();
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, any>;
+  const out = {} as Record<TttLevel, TttLevelSettings>;
+  for (const l of TTT_LEVELS) {
+    const v = r[l] && typeof r[l] === "object" ? r[l] : {};
+    const num = (x: unknown, min: number, max: number, f: number) => {
+      const n = Number(x);
+      return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n * 100) / 100)) : f;
+    };
+    out[l] = {
+      enabled: typeof v.enabled === "boolean" ? v.enabled : d[l].enabled,
+      smart: num(v.smart, 0, 100, d[l].smart),
+      win: num(v.win, 1.01, 100, d[l].win),
+      draw: num(v.draw, 0, 1, d[l].draw),
+    };
+  }
+  return out;
+}
+
+/** Board cells: 0 empty, 1 the player (X), 2 the computer (O). */
+export const TTT_LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+
+/** Who won (1 player, 2 computer), 0 for a draw, or null while the game goes on. */
+export function tttResult(b: number[]): { who: 0 | 1 | 2; line?: number[] } | null {
+  for (const l of TTT_LINES) {
+    const v = b[l[0]!];
+    if (v && v === b[l[1]!] && v === b[l[2]!]) return { who: v as 1 | 2, line: l };
+  }
+  return b.every((c) => c !== 0) ? { who: 0 } : null;
+}
+
+const tttMemo = new Map<string, number>();
+/** Best score for the side to move, from the computer's view: +1 computer wins, −1 player wins. */
+function tttValue(b: number[], turn: 1 | 2): number {
+  const k = b.join("") + turn;
+  const hit = tttMemo.get(k);
+  if (hit !== undefined) return hit;
+  const r = tttResult(b);
+  let v: number;
+  if (r) v = r.who === 2 ? 1 : r.who === 1 ? -1 : 0;
+  else {
+    v = turn === 2 ? -2 : 2;
+    for (let i = 0; i < 9; i++) {
+      if (b[i]) continue;
+      b[i] = turn;
+      const x = tttValue(b, turn === 2 ? 1 : 2);
+      b[i] = 0;
+      v = turn === 2 ? Math.max(v, x) : Math.min(v, x);
+    }
+  }
+  tttMemo.set(k, v);
+  return v;
+}
+
+/** The computer's best moves (never loses from there). */
+export function tttBestMoves(board: number[]): number[] {
+  const b = [...board];
+  let best = -2;
+  let moves: number[] = [];
+  for (let i = 0; i < 9; i++) {
+    if (b[i]) continue;
+    b[i] = 2;
+    const v = tttValue(b, 1);
+    b[i] = 0;
+    if (v > best) (best = v), (moves = [i]);
+    else if (v === best) moves.push(i);
+  }
+  return moves;
+}
+
+/** The computer's move: its best move `smart` % of the time, else any free cell. r1, r2 in [0, 1). */
+export function tttComputerMove(board: number[], smart: number, r1: number, r2: number): number {
+  const free = board.map((c, i) => (c ? -1 : i)).filter((i) => i >= 0);
+  const pool = r1 * 100 < smart ? tttBestMoves(board) : free;
+  return pool[Math.min(pool.length - 1, Math.floor(r2 * pool.length))]!;
+}
+
+/** Long-run share of bets (%) paid back to a player who never makes a mistake. Real players get less. */
+export function tttPayback(l: TttLevelSettings): number {
+  const p = l.smart / 100;
+  const memo = new Map<string, number>();
+  const V = (b: number[], turn: 1 | 2): number => {
+    const k = b.join("") + turn;
+    const hit = memo.get(k);
+    if (hit !== undefined) return hit;
+    const r = tttResult(b);
+    let v = 0;
+    if (r) v = r.who === 1 ? l.win : r.who === 0 ? l.draw : 0;
+    else {
+      const free = b.map((c, i) => (c ? -1 : i)).filter((i) => i >= 0);
+      const after = (i: number) => {
+        const n = [...b];
+        n[i] = turn;
+        return V(n, turn === 1 ? 2 : 1);
+      };
+      if (turn === 1) v = Math.max(...free.map(after));
+      else {
+        const best = tttBestMoves(b);
+        for (const i of best) v += (p / best.length) * after(i);
+        for (const i of free) v += ((1 - p) / free.length) * after(i);
+      }
+    }
+    memo.set(k, v);
+    return v;
+  };
+  return Math.round(V(Array(9).fill(0), 1) * 1000) / 10;
 }
 
 const DEFAULT_UNIT = 1_000_000;
@@ -31,6 +166,7 @@ const DEFAULT_UNIT = 1_000_000;
 export function defaultBetGames(unit = DEFAULT_UNIT): Record<BetGameId, BetGameSettings> {
   const out = {} as Record<BetGameId, BetGameSettings>;
   for (const id of BET_GAME_IDS) out[id] = { enabled: true, minBet: Math.round(0.2 * unit), maxBet: 10 * unit, payoutPct: 97, maxWin: 100 * unit };
+  out.tictactoe.ttt = defaultTtt();
   return out;
 }
 
@@ -53,6 +189,7 @@ export function normalizeBetGames(raw: unknown, unit: number): Record<BetGameId,
       maxBet: maxBet > 0 ? Math.max(minBet, maxBet) : 0,
       payoutPct: Math.min(99, Math.max(50, Number(g.payoutPct) || d[id].payoutPct)),
       maxWin: int(g.maxWin, 0, 1_000_000_000_000_000, d[id].maxWin),
+      ...(id === "tictactoe" ? { ttt: normalizeTtt(g.ttt) } : {}),
     };
   }
   return out;
@@ -152,15 +289,15 @@ export function betWin(g: BetGameSettings, stake: number, mult: number): number 
 
 export interface LiveBetGame {
   id: string;
-  game: "balloon" | "tower" | "mines" | "chicken";
+  game: "balloon" | "tower" | "mines" | "chicken" | "tictactoe";
   stake: number;
-  /** tower/chicken level, or the number of mines. */
+  /** tower/chicken/tic tac toe level, or the number of mines. */
   mode: string;
   /** Pumps, floors climbed, safe tiles opened or lanes crossed. */
   step: number;
   /** Multiplier the player would cash out at now. */
   mult: number;
-  /** Tiles picked so far (tower: one per floor, mines: opened tiles). */
+  /** Tiles picked so far (tower: one per floor, mines: opened tiles). Tic Tac Toe: the 9 cells. */
   picks: number[];
   started: number;
   /** Server only: balloon pop point, tower bombs per floor, mine tiles. Never sent to the player. */
@@ -175,7 +312,7 @@ export interface BetGameStats {
 
 export function parseLive(raw: any): LiveBetGame | undefined {
   if (!raw || typeof raw !== "object") return undefined;
-  if (!["balloon", "tower", "mines", "chicken"].includes(raw.game)) return undefined;
+  if (!["balloon", "tower", "mines", "chicken", "tictactoe"].includes(raw.game)) return undefined;
   const stake = Math.floor(Number(raw.stake) || 0);
   if (stake <= 0) return undefined;
   return {

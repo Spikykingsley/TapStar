@@ -52,6 +52,10 @@ import {
   setAviatorUnits,
   BET_GAME_IDS,
   BET_GAME_INFO,
+  TTT_LEVELS,
+  TTT_LEVEL_NAMES,
+  defaultTtt,
+  tttPayback,
   fmtMult,
   normalizeAviator,
   topMaxMultiplier,
@@ -999,7 +1003,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
       <Panel>
         <h3 className="mb-1 font-display text-lg">🎮 Games tab</h3>
         <p className="mb-3 text-xs text-muted-foreground">
-          The six bet games players find under 🎮 Games. Amounts are TON with a point, e.g. 0.2, 1.2 or 5.2. Payback is the long-run share of bets paid back.
+          The bet games players find under 🎮 Games. Amounts are TON with a point, e.g. 0.2, 1.2 or 5.2. Payback is the long-run share of bets paid back.
         </p>
         <div className="space-y-3">
           {BET_GAME_IDS.map((id) => {
@@ -1022,15 +1026,18 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
                     <p className="text-xs font-semibold">Biggest bet (TON, 0 = none)</p>
                     <TonInput value={g.maxBet} onChange={(maxBet) => set({ maxBet })} />
                   </div>
-                  <div>
-                    <p className="text-xs font-semibold">Payback %</p>
-                    <Input value={g.payoutPct} inputMode="decimal" onChange={(e) => set({ payoutPct: Math.min(99, Math.max(50, Number(e.target.value) || 0)) })} />
-                  </div>
+                  {id !== "tictactoe" && (
+                    <div>
+                      <p className="text-xs font-semibold">Payback %</p>
+                      <Input value={g.payoutPct} inputMode="decimal" onChange={(e) => set({ payoutPct: Math.min(99, Math.max(50, Number(e.target.value) || 0)) })} />
+                    </div>
+                  )}
                   <div>
                     <p className="text-xs font-semibold">Biggest win (TON, 0 = none)</p>
                     <TonInput value={g.maxWin} onChange={(maxWin) => set({ maxWin })} />
                   </div>
                 </div>
+                {id === "tictactoe" && <TttAdmin value={g.ttt ?? defaultTtt()} onChange={(ttt) => set({ ttt })} />}
               </div>
             );
           })}
@@ -1412,6 +1419,48 @@ function PlanesEditor({ planes, payoutPct, onChange }: { planes: AviatorPlane[];
           </p>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Tic Tac Toe: the Normal and Hard levels. */
+function TttAdmin({ value, onChange }: { value: NonNullable<AviatorConfig["betGames"]["tictactoe"]["ttt"]>; onChange: (v: NonNullable<AviatorConfig["betGames"]["tictactoe"]["ttt"]>) => void }) {
+  const dec = (t: string) => Number(t.replace(",", ".")) || 0;
+  return (
+    <div className="mt-3 space-y-2">
+      {TTT_LEVELS.map((l) => {
+        const v = value[l];
+        const set = (p: Partial<typeof v>) => onChange({ ...value, [l]: { ...v, ...p } });
+        const back = tttPayback(v);
+        return (
+          <div key={l} className="rounded-lg bg-muted/40 p-2">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-sm font-semibold">{TTT_LEVEL_NAMES[l]} level</p>
+              <Switch checked={v.enabled} onCheckedChange={(enabled) => set({ enabled })} />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <p className="text-xs font-semibold">Computer skill %</p>
+                <Input value={v.smart} inputMode="numeric" onChange={(e) => set({ smart: Math.min(100, Math.max(0, Math.round(dec(e.target.value)))) })} />
+              </div>
+              <div>
+                <p className="text-xs font-semibold">Win pays ×</p>
+                <Input defaultValue={v.win} inputMode="decimal" onBlur={(e) => set({ win: Math.min(100, Math.max(1.01, dec(e.target.value))) })} />
+              </div>
+              <div>
+                <p className="text-xs font-semibold">Draw pays ×</p>
+                <Input defaultValue={v.draw} inputMode="decimal" onBlur={(e) => set({ draw: Math.min(1, Math.max(0, dec(e.target.value))) })} />
+              </div>
+            </div>
+            <p className={`mt-2 text-xs ${back >= 100 ? "font-semibold text-destructive" : "text-muted-foreground"}`}>
+              A player who never makes a mistake gets back {back}% of their bets{back >= 100 ? " — you would lose money. Raise the skill or lower the payouts." : ". Real players make mistakes, so they get back less."}
+            </p>
+          </div>
+        );
+      })}
+      <p className="text-[11px] text-muted-foreground">
+        Skill is how often the computer plays its best move; the rest of the time it plays a random square. At 100% it can't be beaten, so players can only draw.
+      </p>
     </div>
   );
 }
