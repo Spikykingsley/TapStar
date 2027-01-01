@@ -528,6 +528,10 @@ export function CasinoAdminPanel({ passcode, onErr }: { passcode: string; onErr:
   const patch = (p: Partial<CasinoConfig>) => setCfg({ ...cfg, ...p });
   const patchGame = (id: CasinoGameId, p: Partial<CasinoConfig["games"][CasinoGameId]>) => setCfg({ ...cfg, games: { ...cfg.games, [id]: { ...cfg.games[id], ...p } } });
   const appUrl = typeof window !== "undefined" ? `${window.location.origin}/casino` : "/casino";
+  const postbackUrl =
+    typeof window !== "undefined" && data?.monetagPostbackToken
+      ? `${window.location.origin}/monetag/postback?token=${data.monetagPostbackToken}&ymid={ymid}&event_type={event_type}&reward_event_type={reward_event_type}&telegram_id={telegram_id}`
+      : "";
 
   const save = async () => {
     setBusy(true);
@@ -746,10 +750,25 @@ export function CasinoAdminPanel({ passcode, onErr }: { passcode: string; onErr:
           </Row>
           <Row
             label="Must click inside ad"
-            hint="Full value needs a tap inside the ad; without it the admin's percent is paid. Monetag: its server confirms the tap. Adsgram: a tap is seen when the player leaves the app to open the ad. Note: Adsgram's rules don't allow requiring taps."
+            hint="On: an ad pays only after a tap inside it; no tap, no coins. Monetag: its server confirms the tap (set the postback URL below in Monetag). Adsgram: a tap is seen when the player leaves the app to open the ad. Note: Adsgram's rules don't allow requiring taps."
           >
             <Switch checked={cfg.requireAdClick} onCheckedChange={(requireAdClick) => patch({ requireAdClick })} />
           </Row>
+          {cfg.requireAdClick && (
+            <div>
+              <p className="text-sm font-semibold">Monetag postback URL</p>
+              <p className="text-xs text-muted-foreground">
+                Paste this in Monetag → your SDK zone → Postback URL. Without it, Monetag can't confirm taps and Must click ads won't pay. Keep it private.
+              </p>
+              {data?.monetagPostbackToken ? (
+                <button className="flex items-center gap-1 break-all text-left font-mono text-xs text-primary" onClick={() => copy(postbackUrl)}>
+                  {postbackUrl} <Copy className="h-3 w-3 shrink-0" />
+                </button>
+              ) : (
+                <p className="text-xs text-destructive">The server key is missing, so the postback URL can't be made.</p>
+              )}
+            </div>
+          )}
           <CasinoAdNetworks cfg={cfg} patch={patch} />
           <div className="grid grid-cols-2 gap-3">
             <div>

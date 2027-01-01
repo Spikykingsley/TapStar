@@ -243,7 +243,8 @@ export const adminGetSpin = createServerFn({ method: "POST" })
     } catch (e) {
       dbError = e instanceof Error ? e.message : String(e);
     }
-    return { config: spin, overview, dbError };
+    const { monetagPostbackToken } = await import("./spin-host.server");
+    return { config: spin, overview, dbError, monetagPostbackToken: monetagPostbackToken() };
   });
 
 export const adminSpinTasks = createServerFn({ method: "POST" })

@@ -2,6 +2,7 @@
 // the main app's settings, admin checks and Telegram messages.
 // @ts-expect-error Cloudflare provides this module at runtime.
 import { env as cloudflareEnv } from "cloudflare:workers";
+import { createHmac } from "node:crypto";
 import { normalizeArcade, cleanBotId, type ArcadeConfig } from "./arcade";
 
 /* ---------- Database (Supabase REST with the service key) ---------- */
@@ -71,7 +72,8 @@ export async function readConfig(): Promise<AppConfig> {
       enabled: s.ads_enabled !== false,
       adsgramEnabled: s.ad_providers?.adsgram !== false,
       adsgramBlockId: String(s.adsgram_block_id ?? ""),
-      partialPercent: 30,
+      // Must click: an ad without a confirmed tap pays nothing.
+      partialPercent: 0,
     },
     payout: { depositWallet: "", mutagenPerTon: 0 },
     arcade: normalizeArcade(arcade),
@@ -94,7 +96,7 @@ export async function writeConfig(next: AppConfig): Promise<void> {
 
 export function adPartialPercent(ads?: { partialPercent?: number } | null): number {
   const n = Number(ads?.partialPercent);
-  return Number.isFinite(n) && n >= 0 ? Math.min(100, Math.floor(n)) : 30;
+  return Number.isFinite(n) && n >= 0 ? Math.min(100, Math.floor(n)) : 0;
 }
 
 export function getActivePayoutChannel(_p?: unknown): string {
@@ -218,11 +220,26 @@ export async function monetagSession(ymid: string): Promise<{ owner: number; pur
 }
 
 /**
- * TapStar has no Monetag postback, so a Monetag ad counts once the app reports it ended,
- * like TapStar's other ads. Each session still pays only once (arcade_ad_uses).
+ * Monetag confirms taps with a postback (/monetag/postback). A session opened with
+ * "Must click inside ad" on keeps must_click = true until Monetag reports a click for it,
+ * so it pays nothing until then. Sessions without the click rule count once the ad ended.
+ * Each session still pays only once (arcade_ad_uses).
  */
-export async function monetagStatus(_ymid: string, _owner: number): Promise<"ok" | "watched" | "pending"> {
-  return "ok";
+export async function monetagStatus(ymid: string, owner: number): Promise<"ok" | "watched" | "pending"> {
+  const rows = ((await sb(`arcade_ad_sessions?ymid=eq.${encodeURIComponent(ymid)}&select=telegram_id,must_click`)) ?? []) as Array<{
+    telegram_id: number | string;
+    must_click: boolean;
+  }>;
+  const row = rows[0];
+  if (!row || Number(row.telegram_id) !== owner) return "pending";
+  return row.must_click ? "watched" : "ok";
+}
+
+/** Secret part of the Monetag postback URL, derived from the server key (never sent to players). */
+export function monetagPostbackToken(): string {
+  const key = env("SUPABASE_SERVICE_ROLE_KEY");
+  if (!key) return "";
+  return createHmac("sha256", key).update("tapstar-monetag-postback-v1").digest("hex").slice(0, 40);
 }
 
 export function sessionOldEnough(ymid: string, seconds: number): boolean {

@@ -72,6 +72,10 @@ export default {
   async fetch(request: Request) {
     try {
       syncCloudflareBindingsToProcessEnv(request);
+      if (new URL(request.url).pathname.replace(/\/+$/, "") === "/monetag/postback") {
+        const { handleMonetagPostback } = await import("./lib/monetag-postback.server");
+        return await handleMonetagPostback(request);
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request);
       return await normalizeCatastrophicSsrResponse(response);

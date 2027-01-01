@@ -253,7 +253,8 @@ export const adminGetAviator = createServerFn({ method: "POST" })
     }
     const flight = await s.aviatorFlightStats();
     const games = await s.betGameStats();
-    return { config: aviator, overview, dbError, flight, games };
+    const { monetagPostbackToken } = await import("./aviator-host.server");
+    return { config: aviator, overview, dbError, flight, games, monetagPostbackToken: monetagPostbackToken() };
   });
 
 export const adminAviatorTasks = createServerFn({ method: "POST" })

@@ -268,7 +268,8 @@ export const adminGetArcade = createServerFn({ method: "POST" })
     } catch (e) {
       dbError = e instanceof Error ? e.message : String(e);
     }
-    return { config: arcade, overview, dbError };
+    const { monetagPostbackToken } = await import("./arcade-host.server");
+    return { config: arcade, overview, dbError, monetagPostbackToken: monetagPostbackToken() };
   });
 
 export const adminArcadeTasks = createServerFn({ method: "POST" })

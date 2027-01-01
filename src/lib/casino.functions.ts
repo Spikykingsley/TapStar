@@ -243,7 +243,8 @@ export const adminGetCasino = createServerFn({ method: "POST" })
     } catch (e) {
       dbError = e instanceof Error ? e.message : String(e);
     }
-    return { config: casino, overview, dbError };
+    const { monetagPostbackToken } = await import("./casino-host.server");
+    return { config: casino, overview, dbError, monetagPostbackToken: monetagPostbackToken() };
   });
 
 export const adminCasinoTasks = createServerFn({ method: "POST" })
