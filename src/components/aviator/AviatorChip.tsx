@@ -1,28 +1,12 @@
-// Lucky Pilot's coin: a gold coin with a small red plane engraved on it.
-import { useId } from "react";
-
+// TON icon shown next to every balance and amount: Aviator has no separate coin, 1 = 1 TON.
 export function AviatorChip({ className }: { className?: string }) {
-  const id = useId().replace(/:/g, "");
   return (
-    <svg viewBox="0 0 100 100" className={className} aria-hidden="true">
-      <defs>
-        <radialGradient id={`g-${id}`} cx="35%" cy="30%" r="80%">
-          <stop offset="0%" stopColor="#FFF3C4" />
-          <stop offset="45%" stopColor="#F7C548" />
-          <stop offset="85%" stopColor="#C98A12" />
-          <stop offset="100%" stopColor="#8A5A06" />
-        </radialGradient>
-      </defs>
-      <circle cx="50" cy="50" r="48" fill={`url(#g-${id})`} />
-      <circle cx="50" cy="50" r="38" fill="none" stroke="#8A5A06" strokeOpacity=".55" strokeWidth="2.5" />
-      <circle cx="50" cy="50" r="33" fill="none" stroke="#FFF3C4" strokeOpacity=".5" strokeWidth="1" strokeDasharray="2 3" />
-      <g transform="translate(50 52) rotate(-18)">
-        <path d="M-22 2 L14 -3 Q22 -3 24 1 Q22 5 14 5 L-22 4 Z" fill="#E5233B" />
-        <path d="M-4 0 L6 -16 L11 -16 L7 1 Z" fill="#C3132F" />
-        <path d="M-2 3 L8 17 L12 17 L8 3 Z" fill="#C3132F" />
-        <path d="M-22 2 L-26 -9 L-20 -9 L-14 1 Z" fill="#C3132F" />
-        <circle cx="25" cy="1" r="2.2" fill="#FFF3C4" />
-      </g>
+    <svg viewBox="0 0 56 56" className={className} aria-hidden="true">
+      <circle cx="28" cy="28" r="28" fill="#0098EA" />
+      <path
+        d="M37.56 15.63H18.44c-3.52 0-5.74 3.8-3.98 6.86l11.8 20.45a2 2 0 0 0 3.48 0l11.8-20.45c1.76-3.05-.47-6.86-3.98-6.86ZM26.26 36.8l-2.57-4.98-6.2-11.08a1.08 1.08 0 0 1 .95-1.62h7.82v17.68Zm12.25-16.07-6.2 11.09-2.57 4.98V19.12h7.82c.83 0 1.32.9.95 1.6Z"
+        fill="#fff"
+      />
     </svg>
   );
 }

@@ -841,7 +841,7 @@ export function unitsToTon(units: number): number {
 
 /** An amount as TON with a point: 200000 → "0.20", 5250000 → "5.25". */
 export function fmtCoins(n: number): string {
-  return unitsToTon(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+  return unitsToTon(n).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 6 });
 }
 
 /** A plain count (players, plays, ads): no TON formatting. */
@@ -1111,7 +1111,7 @@ function cooldownText(ms: number): string {
 /** Why the player can't watch a reward ad right now, or null when they can. */
 export function bonusBlocked(cfg: AviatorConfig, s: AviatorState, day: string, now: number, adsOn: boolean): string | null {
   if (!cfg.enabled) return `${cfg.name} is closed right now. Please check back soon.`;
-  if (!cfg.adReward.enabled || !adsOn) return "Ads for coins are turned off right now.";
+  if (!cfg.adReward.enabled || !adsOn) return "Ads for TON are turned off right now.";
   if (bonusLeft(cfg, s, day) === 0) return `You've watched all ${cfg.adReward.dailyLimit} ads for today. Come back tomorrow!`;
   const cool = adCooldownMs(cfg, s, now);
   if (cool > 0) return cooldownText(cool);
@@ -1246,8 +1246,8 @@ export function topBlocked(cfg: AviatorConfig, s: AviatorState, game: AviatorGam
   if (!cfg.topPrize.enabled) return "Top Prize is turned off right now.";
   if (!cfg.games[game]?.enabled) return `${AVIATOR_GAME_INFO[game].name} is turned off right now.`;
   if (!(averagePayout(cfg, game) > 0)) return `Top Prize isn't available on ${AVIATOR_GAME_INFO[game].name} right now.`;
-  if (!Number.isInteger(stake) || stake < cfg.topPrize.minStake) return `The smallest Top Prize amount is ${fmtCoins(cfg.topPrize.minStake)} coins.`;
-  if (stake > cfg.topPrize.maxStake) return `The biggest Top Prize amount is ${fmtCoins(cfg.topPrize.maxStake)} coins.`;
+  if (!Number.isInteger(stake) || stake < cfg.topPrize.minStake) return `The smallest Top Prize amount is ${fmtCoins(cfg.topPrize.minStake)} TON.`;
+  if (stake > cfg.topPrize.maxStake) return `The biggest Top Prize amount is ${fmtCoins(cfg.topPrize.maxStake)} TON.`;
   if (stake > coins) return "You don't have enough coins for that amount. Lower it or buy more coins in Wallet.";
   if (cfg.topPrize.dailyLimit > 0 && topPlaysToday(s, day) >= cfg.topPrize.dailyLimit) {
     return `You've used all ${cfg.topPrize.dailyLimit} Top Prize plays today. Come back tomorrow!`;

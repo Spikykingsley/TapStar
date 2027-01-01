@@ -246,7 +246,7 @@ function SponsorBlock({
               createElement(
                 "adsgram-task",
                 { "data-block-id": config.sponsor.blockId, "data-debug": "false", ref, class: "aviator-sponsor-task" },
-                createElement("div", { slot: "reward", className: "text-xs font-bold text-amber-300" }, `+${fmtCoins(config.sponsor.coins)}`),
+                createElement("div", { slot: "reward", className: "text-xs font-bold text-amber-300" }, `+${fmtCoins(config.sponsor.coins)} TON`),
                 createElement("div", { slot: "button", className: "rounded-xl bg-gradient-to-b from-amber-300 to-orange-500 px-3 py-1.5 text-xs font-bold text-[#3b1600]" }, "Go"),
                 createElement("div", { slot: "claim", className: "rounded-xl bg-gradient-to-b from-emerald-300 to-teal-600 px-3 py-1.5 text-xs font-bold text-white" }, "Claim"),
                 createElement("div", { slot: "done", className: "text-xs font-bold text-emerald-300" }, "Done ✓"),

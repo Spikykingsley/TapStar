@@ -394,7 +394,7 @@ function AviatorPlayers({ passcode, onErr, cfg }: { passcode: string; onErr: (e:
                   <span className="min-w-0 truncate font-semibold">
                     {p.name} {p.username && <span className="text-muted-foreground">@{p.username}</span>}
                   </span>
-                  <span className="shrink-0 font-bold">🪙 {fmtCoins(p.coins)} TON</span>
+                  <span className="shrink-0 font-bold">💎 {fmtCoins(p.coins)} TON</span>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
                   <span>
@@ -434,7 +434,7 @@ function AviatorPlayers({ passcode, onErr, cfg }: { passcode: string; onErr: (e:
                       <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 p-3">
                         <div className="min-w-0">
                           <p className="font-semibold">Allow multiple withdrawal requests</p>
-                          <p className="text-muted-foreground">This selected player can submit another withdrawal while earlier requests are still awaiting approval. Each request still deducts its own coins and is reviewed separately.</p>
+                          <p className="text-muted-foreground">This selected player can submit another withdrawal while earlier requests are still awaiting approval. Each request still deducts its own TON and is reviewed separately.</p>
                         </div>
                         <Switch
                           checked={detail.player.allowMultipleWithdrawals}
@@ -636,7 +636,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
               <div className="rounded-lg bg-muted/40 p-2">👥 Players: <b>{fmtCount(st["players"] ?? 0)}</b></div>
               <div className="rounded-lg bg-muted/40 p-2">🔥 Active 24h: <b>{fmtCount(st["active_today"] ?? 0)}</b></div>
               <div className="rounded-lg bg-muted/40 p-2">📺 Ads 24h: <b>{fmtCount(st["ads_today"] ?? 0)}</b></div>
-              <div className="rounded-lg bg-muted/40 p-2">🪙 TON held by players: <b>{fmtCoins(st["coins_held"] ?? 0)} TON</b></div>
+              <div className="rounded-lg bg-muted/40 p-2">💎 TON held by players: <b>{fmtCoins(st["coins_held"] ?? 0)} TON</b></div>
               <div className="rounded-lg bg-muted/40 p-2">⏳ Waiting: <b>{st["pending"] ?? 0}</b> ({Number(st["pending_ton"] ?? 0)} TON)</div>
               <div className="rounded-lg bg-muted/40 p-2">✅ Paid: <b>{Number(st["paid_ton"] ?? 0)} TON</b></div>
               <div className="rounded-lg bg-muted/40 p-2">💎 Bought: <b>{Number(st["deposit_ton"] ?? 0)} TON</b> ({Number(st["deposits_today"] ?? 0)} today)</div>
@@ -840,7 +840,7 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
           <div className="grid grid-cols-2 gap-3">
             <div>
               <p className="text-sm font-semibold">Rate</p>
-              <p className="mt-2 text-sm text-muted-foreground">1 coin = 1 TON</p>
+              <p className="mt-2 text-sm text-muted-foreground">All amounts are in TON</p>
             </div>
             <div>
               <p className="text-sm font-semibold">Minimum withdrawal (TON)</p>
@@ -904,21 +904,6 @@ export function AviatorAdminPanel({ passcode, onErr }: { passcode: string; onErr
           <Row label="Top winners board" hint="Show or hide the Top wins tab and winners list on the player flight screen.">
             <Switch checked={cfg.topWinsEnabled} onCheckedChange={(topWinsEnabled) => patch({ topWinsEnabled })} />
           </Row>
-          <Row label="Coin name in the ticker" hint="Off: the ticker shows amounts only. On: it adds the name you type below after each amount (for example MUT).">
-            <Switch checked={cfg.proofs.tickerUnitOn} onCheckedChange={(tickerUnitOn) => patch({ proofs: { ...cfg.proofs, tickerUnitOn } })} />
-          </Row>
-          {cfg.proofs.tickerUnitOn && (
-            <div>
-              <p className="text-sm font-semibold">Ticker coin name</p>
-              <p className="text-xs text-muted-foreground">Shown after each amount in the moving ticker. Up to 16 characters.</p>
-              <Input
-                placeholder="MUT"
-                maxLength={16}
-                value={cfg.proofs.tickerUnit}
-                onChange={(e) => patch({ proofs: { ...cfg.proofs, tickerUnit: e.target.value } })}
-              />
-            </div>
-          )}
           <Row label="Post each payout to the channel" hint="Make the Aviator bot (or your main bot) an admin of the channel so it can post.">
             <Switch checked={cfg.proofs.postToChannel} onCheckedChange={(postToChannel) => patch({ proofs: { ...cfg.proofs, postToChannel } })} />
           </Row>
@@ -1090,7 +1075,7 @@ function AviatorAdNetworks({ cfg, patch }: { cfg: AviatorConfig; patch: (p: Part
     kind === "reward"
       ? "✅ Reward block. Good for Aviator."
       : kind === "interstitial"
-        ? "❌ This is an Interstitial block (int-…). Players can close it early, so it can't pay coins. Create a Reward block in Adsgram and paste its number."
+        ? "❌ This is an Interstitial block (int-…). Players can close it early, so it can't pay TON. Create a Reward block in Adsgram and paste its number."
         : kind === "task"
           ? "❌ This is a Task block (task-…). Task blocks go on the Tasks page, not Aviator. Create a Reward block and paste its number."
           : kind === "invalid"
@@ -1329,11 +1314,11 @@ function RainAdmin({ passcode, onErr, cfg, patch }: { passcode: string; onErr: (
   const r = cfg.rain;
   const start = async () => {
     const total = r.coinsEach * r.players;
-    if (!window.confirm(`Start a coin rain: ${fmtCoins(r.coinsEach)} TON each for the first ${r.players} players (up to ${fmtCoins(total)} TON) for ${r.minutes} min?`)) return;
+    if (!window.confirm(`Start a TON rain: ${fmtCoins(r.coinsEach)} TON each for the first ${r.players} players (up to ${fmtCoins(total)} TON) for ${r.minutes} min?`)) return;
     setBusy(true);
     try {
       await adminStartAviatorRainFn({ data: { passcode, initData: tgInit(), coinsEach: r.coinsEach, players: r.players, minutes: r.minutes } });
-      toast.success("Coin rain started. Players see it on the Fly screen now.");
+      toast.success("TON rain started. Players see it on the Fly screen now.");
     } catch (e) {
       onErr(e);
     } finally {
@@ -1343,10 +1328,10 @@ function RainAdmin({ passcode, onErr, cfg, patch }: { passcode: string; onErr: (
   return (
     <Panel>
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="font-display text-lg">🌧️ Coin rain</h3>
+        <h3 className="font-display text-lg">🌧️ TON rain</h3>
         <Switch checked={r.enabled} onCheckedChange={(enabled) => patch({ rain: { ...r, enabled } })} />
       </div>
-      <p className="mb-3 text-xs text-muted-foreground">Start a rain whenever you like: everyone playing sees a "Catch" button, and the first players to tap it get the coins.</p>
+      <p className="mb-3 text-xs text-muted-foreground">Start a rain whenever you like: everyone playing sees a "Catch" button, and the first players to tap it get the TON.</p>
       <div className="grid grid-cols-3 gap-2">
         <div>
           <p className="text-xs font-semibold">TON each</p>

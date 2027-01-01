@@ -754,7 +754,7 @@ function RainCard({ rain, now, initData, onDone }: { rain: NonNullable<Live["rai
       <div className="relative flex items-center gap-3">
         <span className="text-3xl">🌧️</span>
         <div className="min-w-0 flex-1">
-          <p className="font-display text-base text-amber-200">Coin rain!</p>
+          <p className="font-display text-base text-amber-200">TON rain!</p>
           <p className="text-[11px] text-amber-100/80">
             {fmtCoins(rain.coinsEach)} TON each · {rain.left} left · {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}
           </p>

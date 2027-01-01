@@ -1296,7 +1296,7 @@ export async function adminAdjustAviatorCoins(tgId: number, delta: number) {
     const id = Math.trunc(Number(tgId));
     const d = Math.trunc(Number(delta));
     if (!Number.isSafeInteger(id) || id <= 0) throw new Error("Invalid player ID");
-    if (!Number.isFinite(d) || d === 0) throw new Error("Enter a coin amount");
+    if (!Number.isFinite(d) || d === 0) throw new Error("Enter a TON amount");
     for (let attempt = 0; attempt < 6; attempt++) {
       const row = await readRow(id);
       if (!row) throw new Error(`Player ${id} hasn't opened TapStar Aviator yet.`);

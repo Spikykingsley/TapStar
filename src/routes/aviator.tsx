@@ -435,7 +435,7 @@ function ModeSwitch({ mode, busy, anyAds, onChange }: { mode: "free" | "top"; bu
       {(
         [
           ["free", anyAds ? "📺 Free mode" : "🎁 Free mode", anyAds ? "Watch an ad, win TON" : "Play free, win TON"],
-          ["top", "🏆 Top Prize", "Play with your coins, win more"],
+          ["top", "🏆 Top Prize", "Play with your TON, win more"],
         ] as const
       ).map(([k, label, sub]) => (
         <button
@@ -522,7 +522,7 @@ function StakePanel({
       </div>
       {n > 0 && maxMult > 0 && (
         <p className="mt-2 text-center text-xs text-violet-100/90">
-          Win up to <b className="font-display text-base text-amber-300">{fmtCoins(Math.floor(n * maxMult))}</b> coins ({fmtMult(maxMult)})
+          Win up to <b className="font-display text-base text-amber-300">{fmtCoins(Math.floor(n * maxMult))}</b> TON ({fmtMult(maxMult)})
         </p>
       )}
       {tooLow && (
@@ -556,12 +556,12 @@ function WinPopup({ result, stake, onClose }: { result: AviatorResult; stake: nu
       {big &&
         Array.from({ length: 18 }).map((_, i) => (
           <span key={i} className="aviator-coin-rain pointer-events-none absolute top-0 text-2xl" style={{ left: `${(i * 57) % 100}%`, animationDelay: `${(i % 6) * 0.12}s` }}>
-            🪙
+            💎
           </span>
         ))}
       <div className="aviator-pop w-full max-w-xs rounded-[28px] bg-gradient-to-b from-amber-300 via-pink-500 to-violet-600 p-[3px] shadow-[0_0_60px_rgba(217,174,82,0.5)]" onClick={(e) => e.stopPropagation()}>
         <div className="rounded-[25px] bg-[#0a1f18] p-6 text-center">
-          <p className="text-6xl">{lostFlip ? "🪙" : big ? "🎉" : "🍀"}</p>
+          <p className="text-6xl">{lostFlip ? "💎" : big ? "🎉" : "🍀"}</p>
           <p className="mt-2 font-display text-3xl tracking-wide text-amber-300">{title}</p>
           {result.coins > 0 ? (
             <p className="mt-1 font-display text-4xl text-white">+{fmtCoins(result.coins)}</p>
@@ -661,9 +661,8 @@ function Wallet({
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-violet-200/70">Your balance</p>
           <div className="mt-1 flex items-center justify-center gap-2">
             <AviatorChip className="h-10 w-10" />
-            <p className="font-display text-4xl text-amber-300">{fmtCoins(coins)}</p>
+            <p className="font-display text-4xl text-amber-300">{fmtCoins(coins)} TON</p>
           </div>
-          <p className="text-sm font-bold text-violet-100">≈ {coinsToTon(coins, cfg.coinsPerTon)} TON</p>
           <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-white/10">
             <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-orange-500" style={{ width: `${progress}%` }} />
           </div>
@@ -699,7 +698,6 @@ function Wallet({
                   Max
                 </button>
               </div>
-              {n > 0 && <p className="mt-1 text-xs text-violet-200/80">You'll get {coinsToTon(n, cfg.coinsPerTon)} TON</p>}
             </div>
             {home.player?.allowWithdrawalNameChange && (
               <div>
@@ -768,7 +766,7 @@ function Wallet({
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 font-bold">
                     <AviatorChip className="h-[18px] w-[18px]" />
-                    {fmtCoins(Number(w.coins))} TON <span className="text-violet-200/80">(≈ {Number(w.ton)} TON)</span>
+                    {fmtCoins(Number(w.coins))} TON
                   </span>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${STATUS[w.status]?.cls ?? ""}`}>{STATUS[w.status]?.label ?? w.status}</span>
                 </div>
@@ -941,7 +939,7 @@ function BuyCoins({ home, initData, onChanged }: { home: Home; initData: string;
         <ul className="space-y-1 text-[11px] text-violet-200/80">
           {home.topups.slice(0, 3).map((t) => (
             <li key={t.memo} className="flex justify-between">
-              <span>✅ {Number(t.ton)} TON → {fmtCoins(Number(t.coins))} TON</span>
+              <span>✅ +{fmtCoins(Number(t.coins))} TON</span>
               <span>{t.paid_at ? new Date(t.paid_at).toLocaleDateString() : ""}</span>
             </li>
           ))}
@@ -955,7 +953,6 @@ function BuyCoins({ home, initData, onChanged }: { home: Home; initData: string;
 type TickerItem = Home["proofs"]["ticker"][number];
 
 function WithdrawTicker({ initial, serverNow, minCoins, coinsPerTon, unit }: { initial: TickerItem[]; serverNow: number; minCoins: number; coinsPerTon: number; unit: string }) {
-  const u = unit ? ` ${unit}` : "";
   const [items, setItems] = useState<TickerItem[]>(initial);
   // All devices use the server clock and the same Unix-time slot; reloads and late joins do not reset it.
   const [serverSkew, setServerSkew] = useState(() => serverNow - Date.now());
@@ -977,11 +974,10 @@ function WithdrawTicker({ initial, serverNow, minCoins, coinsPerTon, unit }: { i
     return () => clearInterval(t);
   }, []);
 
-  const minTon = coinsToTon(minCoins, coinsPerTon);
   const lines = items.length > 0 ? items.map((w) => ({
     key: String(w.id),
-    text: <><span className="text-[#ff6b85]">✈</span> <b className="text-white">{w.name}</b> withdrew <b className="text-amber-200">{w.coins > 0 ? `${fmtCoins(w.coins)}${u}` : `${w.ton} TON`}</b>{w.coins > 0 && w.ton > 0 && <span className="text-white/70"> ({w.ton} TON)</span>}</>,
-  })) : [{ key: "min", text: <>💎 Withdraw from <b className="text-amber-200">{fmtCoins(minCoins)}{u}</b>{minTon > 0 && <span className="text-white/70"> ({minTon} TON)</span>}</> }];
+    text: <><span className="text-[#ff6b85]">✈</span> <b className="text-white">{w.name}</b> withdrew <b className="text-amber-200">{w.coins > 0 ? `${fmtCoins(w.coins)} TON` : `${w.ton} TON`}</b></>,
+  })) : [{ key: "min", text: <>💎 Withdraw from <b className="text-amber-200">{fmtCoins(minCoins)} TON</b></> }];
 
   const tickerSlot = Math.floor(sharedNow / 5000);
   const active = lines[tickerSlot % lines.length];
@@ -1157,7 +1153,7 @@ function WatchAds({
       {out ? (
         <p className="mt-3 rounded-2xl bg-white/5 py-2.5 text-center text-sm font-bold text-violet-200/80">Done for today. Come back tomorrow!</p>
       ) : (
-        <NetButtons nets={nets} busy={busy} disabled={disabled} label={`Watch ad · +${fmtCoins(coinsEach)}`} onWatch={onWatch} tone="sky" cooldownMs={cooldownMs} />
+        <NetButtons nets={nets} busy={busy} disabled={disabled} label={`Watch ad · +${fmtCoins(coinsEach)} TON`} onWatch={onWatch} tone="sky" cooldownMs={cooldownMs} />
       )}
     </section>
   );
