@@ -319,7 +319,7 @@ export interface AviatorConfig {
   freeBet: AviatorFreeBet;
   cashback: AviatorCashback;
   rain: AviatorRainSettings;
-  /** The six bet games on the Games tab. Amounts in stored units (shown as TON). */
+  /** The bet games on the Games tab. Amounts in stored units (shown as TON). */
   betGames: Record<BetGameId, BetGameSettings>;
   /** Set once the amounts were moved to 1 coin = 1 TON (smallest Aviator bet 0.2 TON). */
   tonUnits: boolean;

@@ -63,6 +63,12 @@ import {
   plinkoTable,
   publicLive,
   towerMult,
+  TTT_LEVELS,
+  TTT_LEVEL_NAMES,
+  defaultTtt,
+  tttComputerMove,
+  tttResult,
+  type TttLevel,
   type BetGameId,
   type ChickenLevel,
   type LiveBetGame,
@@ -1697,7 +1703,7 @@ export async function aviatorFlightStats(): Promise<Record<string, number> | nul
   }
 }
 
-/* ---------- Games tab: six bet games ---------- */
+/* ---------- Games tab: the bet games ---------- */
 
 export type BetGameStart =
   | { game: "balloon" }
@@ -1705,7 +1711,8 @@ export type BetGameStart =
   | { game: "mines"; mines: number }
   | { game: "chicken"; level: ChickenLevel }
   | { game: "plinko"; risk: PlinkoRisk }
-  | { game: "limbo"; target: number };
+  | { game: "limbo"; target: number }
+  | { game: "tictactoe"; level: TttLevel };
 
 export type BetGameAction = { type: "pump" } | { type: "step" } | { type: "pick"; index: number } | { type: "cashout" };
 
@@ -1720,7 +1727,7 @@ export interface BetGameOutcome {
   over: boolean;
   live?: LiveBetGame;
   /** Revealed at the end: balloon pop point, tower bombs, mine tiles, the lane that hit. */
-  reveal?: { pop?: number; bombs?: number[][]; mines?: number[]; hitLane?: number };
+  reveal?: { pop?: number; bombs?: number[][]; mines?: number[]; hitLane?: number; ttt?: { result: "win" | "draw" | "lose"; line?: number[] } };
   plinko?: { path: number[]; slot: number; table: number[] };
   limbo?: { result: number; target: number };
   player: AviatorPlayerView;
@@ -1796,6 +1803,11 @@ export async function startBetGame(u: TgUser, start: BetGameStart, stakeRaw: num
         return { game: id, stake, mult, win, over: true, limbo: { result, target }, player: view(saved) };
       }
 
+      if (start.game === "tictactoe") {
+        const lv = (g.ttt ?? defaultTtt())[start.level];
+        if (!TTT_LEVELS.includes(start.level) || !lv?.enabled) throw new Error("That level is turned off right now.");
+      }
+
       let live: LiveBetGame;
       const gid = `${now}_${randomInt(0, 1_000_000_000)}`;
       if (start.game === "balloon") {
@@ -1808,6 +1820,8 @@ export async function startBetGame(u: TgUser, start: BetGameStart, stakeRaw: num
       } else if (start.game === "mines") {
         const m = Math.min(24, Math.max(1, Math.floor(Number(start.mines) || 3)));
         live = { id: gid, game: "mines", stake, mode: String(m), step: 0, mult: 1, picks: [], started: now, secret: { mines: shuffledPick(MINES_TILES, m) } };
+      } else if (start.game === "tictactoe") {
+        live = { id: gid, game: "tictactoe", stake, mode: start.level, step: 0, mult: 1, picks: Array(9).fill(0), started: now };
       } else {
         const level: ChickenLevel = start.level in CHICKEN_LEVELS ? start.level : "medium";
         live = { id: gid, game: "chicken", stake, mode: level, step: 0, mult: 1, picks: [], started: now };
@@ -1851,7 +1865,28 @@ export async function betGameMove(u: TgUser, action: BetGameAction): Promise<Bet
       };
 
       let out: BetGameOutcome | null;
-      if (action.type === "cashout") {
+      if (live.game === "tictactoe") {
+        if (action.type !== "pick") throw new Error("Tap a free square. Tic Tac Toe has no cash out.");
+        const level = (TTT_LEVELS.includes(live.mode as TttLevel) ? live.mode : "normal") as TttLevel;
+        const lv = (g.ttt ?? defaultTtt())[level];
+        const board = Array.from({ length: 9 }, (_, i) => (live.picks[i] === 1 || live.picks[i] === 2 ? live.picks[i]! : 0));
+        const idx = Math.floor(Number(action.index));
+        if (!(idx >= 0 && idx < 9) || board[idx] !== 0) throw new Error("Tap a free square.");
+        board[idx] = 1;
+        let r = tttResult(board);
+        if (!r) {
+          board[tttComputerMove(board, lv.smart, rng(), rng())] = 2;
+          r = tttResult(board);
+        }
+        const next: LiveBetGame = { ...live, step: live.step + 1, picks: board };
+        if (!r) out = await keep(next);
+        else {
+          const result = r.who === 1 ? "win" : r.who === 0 ? "draw" : "lose";
+          const mult = result === "win" ? lv.win : result === "draw" ? lv.draw : 0;
+          out = await finish(mult, { ttt: { result, line: r.line } });
+          if (out) out.live = publicLive(next);
+        }
+      } else if (action.type === "cashout") {
         if (live.step <= 0) throw new Error("Make at least one move before you cash out.");
         out = await finish(live.mult);
       } else if (live.game === "balloon") {
