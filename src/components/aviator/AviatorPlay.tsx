@@ -15,6 +15,7 @@ import {
   catchAviatorRainFn,
 } from "@/lib/aviator.functions";
 import { AviatorScenery } from "./AviatorScenery";
+import { lpSound, useGameTune } from "@/lib/aviator-sound";
 import { crashFromHex, fmtCoins, fmtX, tonToUnits, unitsToTon, multAt, msToMult, type AviatorConfig, planeArt } from "@/lib/aviator";
 
 type Live = Awaited<ReturnType<typeof aviatorLiveFn>>;
@@ -131,9 +132,27 @@ export function AviatorPlay({
 
   const myBets = live?.mine ?? [];
 
+  // Each plane has its own tune; take-off, engine and crash sounds follow the round.
+  useGameTune(`plane${track}`);
+  const lastPhase = useRef(phase);
+  useEffect(() => {
+    const prev = lastPhase.current;
+    lastPhase.current = phase;
+    if (prev === phase) return;
+    if (phase === "flying" && prev === "betting") lpSound().sfx("takeoff");
+    if (phase === "crashed" && prev === "flying") lpSound().sfx("crash");
+    if (phase !== "flying") lpSound().engine(null);
+  }, [phase]);
+  const multStep = Math.floor(mult * 20);
+  useEffect(() => {
+    if (phase === "flying") lpSound().engine(mult);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, multStep]);
+
   const onCashed = useCallback(
     (win: number, m: number, coins: number) => {
       onCoins(coins);
+      lpSound().sfx("cashout");
       if (m >= 5 || win >= 10_000) setBigWin({ win, mult: m });
       try {
         (window as any).Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.("success");
@@ -426,6 +445,7 @@ function BetPanel({
     try {
       const r = await placeAviatorBetFn({ data: { initData, round: roundId, slot, stake: free ? 0 : stake, auto: autoVal, free } });
       onCoins(r.coins);
+      lpSound().sfx("bet");
       setUseFree(false);
       await onChanged();
     } catch (e) {
@@ -481,6 +501,14 @@ function BetPanel({
   const autoHit = !!bet && bet.mult === null && bet.auto !== null && phase !== "betting" && mult >= bet.auto;
   const cashed = !!bet && (bet.mult !== null || autoHit);
   const lost = !!bet && phase === "crashed" && !cashed;
+  // Auto cash out happens on the server, so play its sound when the plane passes the target.
+  const autoSounded = useRef(0);
+  useEffect(() => {
+    if (autoHit && bet && autoSounded.current !== bet.id) {
+      autoSounded.current = bet.id;
+      lpSound().sfx("cashout");
+    }
+  }, [autoHit, bet]);
   const showStake = useFree && freeAvailable ? config.freeBet.coins : stake;
 
   let button: React.ReactNode;

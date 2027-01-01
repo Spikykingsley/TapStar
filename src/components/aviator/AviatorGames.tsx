@@ -2,6 +2,7 @@
 // Bets are typed in TON with a point (0.2, 1.2, 5.2). The server draws every outcome.
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { lpSound, useGameTune } from "@/lib/aviator-sound";
 import { aviatorBetGameMoveFn, startAviatorBetGameFn } from "@/lib/aviator.functions";
 import {
   BALLOON_STEPS,
@@ -128,6 +129,7 @@ function GameScreen({
   const [last, setLast] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
   const stake = tonToUnits(stakeText);
+  useGameTune(id);
 
   useEffect(() => {
     try {
@@ -140,6 +142,7 @@ function GameScreen({
     setLast(r);
     setLive(r.over ? undefined : r.live);
     if (r.over) {
+      lpSound().sfx(r.win > 0 ? "win" : "lose");
       if (r.win > 0) toast.success(`${info.emoji} You won ${fmtCoins(r.win)} TON (${fmtX(r.mult)})`);
       else toast.error(`${info.emoji} No win this time. You played ${fmtCoins(r.stake)} TON.`);
     }
@@ -152,6 +155,7 @@ function GameScreen({
     if (stake > coins) return toast.error("Not enough TON for this bet.", { action: { label: "Top up", onClick: onBuy } });
     setBusy(true);
     setLast(null);
+    lpSound().sfx(id === "plinko" ? "drop" : "bet");
     try {
       const r = await startAviatorBetGameFn({
         data: {
@@ -175,6 +179,10 @@ function GameScreen({
   const move = async (type: "pump" | "step" | "pick" | "cashout", index = 0) => {
     if (busy) return;
     setBusy(true);
+    const level = live?.step ?? 0;
+    if (type === "pump") lpSound().sfx("pump", level);
+    else if (type === "step") lpSound().sfx("step", level);
+    else if (type === "pick") lpSound().sfx("pick", index);
     try {
       apply(await aviatorBetGameMoveFn({ data: { initData, type, index } }));
     } catch (e) {
