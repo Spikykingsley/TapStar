@@ -483,6 +483,16 @@ export const getAviatorPredictor = createServerFn({ method: "POST" })
     );
   });
 
+/** Admin-only Predictor for the Games tab: what the next games of one game will bring. */
+export const getGamesPredictor = createServerFn({ method: "POST" })
+  .inputValidator((d: { initData: string; game?: string; count?: number }) => d)
+  .handler(async ({ data }) => {
+    const { requirePredictorAdmin } = await import("./aviator-host.server");
+    await requirePredictorAdmin(data.initData);
+    const s = await import("./aviator.server");
+    return s.gamesPredictor(String(data.game ?? "keno").slice(0, 20), Math.min(10, Math.max(1, Math.floor(Number(data.count) || 5))));
+  });
+
 /* ---------- Games tab ---------- */
 
 export const startAviatorBetGameFn = createServerFn({ method: "POST" })

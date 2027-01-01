@@ -1742,15 +1742,6 @@ export interface BetGameOutcome {
   player: AviatorPlayerView;
 }
 
-function shuffledPick(n: number, k: number): number[] {
-  const all = Array.from({ length: n }, (_, i) => i);
-  for (let i = n - 1; i > 0; i--) {
-    const j = randomInt(0, i + 1);
-    [all[i], all[j]] = [all[j]!, all[i]!];
-  }
-  return all.slice(0, k).sort((a, b) => a - b);
-}
-
 /** Saves a new balance and state in one step; `need` = units the row must still hold (the stake). */
 async function saveBet(u: TgUser, row: Row, coins: number, won: number, state: AviatorState, need = 0): Promise<Row | null> {
   const v = Number(row.version) || 0;
@@ -1770,6 +1761,128 @@ async function saveBet(u: TgUser, row: Row, coins: number, won: number, state: A
   return Array.isArray(updated) && updated[0] ? updated[0] : null;
 }
 
+/* ---------- Games tab outcomes, made ahead of time for the Predictor ---------- */
+// Each game keeps a queue of random seeds (aviator_game_queue). A new game takes the oldest seed,
+// and its outcome comes from that seed alone, so the Predictor can show what the next games will bring.
+
+/** Games whose next outcomes the Predictor shows (Tic Tac Toe depends on the player's moves). */
+export const PREDICT_GAMES = ["keno", "limbo", "plinko", "balloon", "mines", "tower", "chicken"] as const;
+export type PredictGame = (typeof PREDICT_GAMES)[number];
+const GAME_QUEUE = 10;
+
+/** Random numbers in [0, 1) that always come out the same for one seed and label. */
+function seedRng(seed: string, label: string): () => number {
+  let i = 0;
+  return () => createHmac("sha256", seed).update(`${label}:${i++}`).digest().readUIntBE(0, 6) / 2 ** 48;
+}
+/** 0..n-1 in a shuffled order fixed by the seed. */
+function seedOrder(seed: string, label: string, n: number): number[] {
+  const r = seedRng(seed, label);
+  const all = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [all[i], all[j]] = [all[j]!, all[i]!];
+  }
+  return all;
+}
+const kenoDrawOf = (seed: string) => seedOrder(seed, "keno", KENO_NUMBERS).slice(0, KENO_DRAW).sort((a, b) => a - b);
+const limboOf = (seed: string, pct: number) => crashPoint(seedRng(seed, "limbo")(), pct, LIMBO_MAX * 10);
+const plinkoPathOf = (seed: string) => {
+  const r = seedRng(seed, "plinko");
+  return Array.from({ length: PLINKO_ROWS }, (): number => (r() < 0.5 ? 0 : 1));
+};
+const balloonPopOf = (seed: string, pct: number) => crashPoint(seedRng(seed, "balloon")(), pct);
+/** Mine tiles: the first m tiles of one fixed order, so every mine count is known ahead. */
+const minesOf = (seed: string, m: number) => seedOrder(seed, "mines", MINES_TILES).slice(0, m).sort((a, b) => a - b);
+const towerBombsOf = (seed: string, level: TowerLevel) => {
+  const L = TOWER_LEVELS[level];
+  return Array.from({ length: TOWER_FLOORS }, (_, f) => seedOrder(seed, `tower:${level}:${f}`, L.tiles).slice(0, L.bombs).sort((a, b) => a - b));
+};
+const chickenRollOf = (seed: string, lane: number) => seedRng(seed, `chicken:${lane}`)();
+/** The lane that hits the chicken at this level (0 = it crosses all lanes). */
+const chickenHitOf = (seed: string, level: ChickenLevel) => {
+  for (let lane = 1; lane <= CHICKEN_LANES; lane++) if (chickenRollOf(seed, lane) >= CHICKEN_LEVELS[level].safe) return lane;
+  return 0;
+};
+
+/** Takes the oldest queued seed of a game (and tops the queue up). Works without the queue table too. */
+async function takeGameSeed(game: PredictGame): Promise<string> {
+  try {
+    const r = await sb("rpc/aviator_game_seed", { method: "POST", body: { _game: game, _keep: GAME_QUEUE } });
+    if (typeof r === "string" && r.length >= 16) return r;
+  } catch {
+    // The queue table isn't set up yet: the game still works, the Predictor just can't see it.
+  }
+  return randomBytes(32).toString("hex");
+}
+
+export interface GamePrediction {
+  /** 1 = the next game anyone plays. */
+  n: number;
+  keno?: number[];
+  limbo?: number;
+  plinko?: { slot: number; mult: Record<PlinkoRisk, number> };
+  balloon?: { pop: number; safePumps: number };
+  /** All 25 tiles in mine order: with m mines, the first m are the mines. */
+  mines?: number[];
+  tower?: Record<TowerLevel, number[][]>;
+  /** Lane that hits, per level (0 = crosses every lane). */
+  chicken?: Record<ChickenLevel, number>;
+}
+export interface GamesPredictorView {
+  games: Array<{ id: PredictGame; name: string; emoji: string; enabled: boolean; payoutPct: number }>;
+  game: PredictGame;
+  next: GamePrediction[];
+  /** False when the queue table hasn't been added in Supabase yet. */
+  ready: boolean;
+}
+
+/** Admin only: what the next games of one Games-tab game will bring, in the order they will be played. */
+export async function gamesPredictor(gameRaw: string, count: number): Promise<GamesPredictorView> {
+  return guard(async () => {
+    const { aviator } = await aviatorConfig();
+    const game = (PREDICT_GAMES as readonly string[]).includes(gameRaw) ? (gameRaw as PredictGame) : "keno";
+    const pct = aviator.betGames[game].payoutPct;
+    const games = PREDICT_GAMES.map((id) => ({
+      id,
+      name: BET_GAME_INFO[id].name,
+      emoji: BET_GAME_INFO[id].emoji,
+      enabled: aviator.betGames[id].enabled,
+      payoutPct: aviator.betGames[id].payoutPct,
+    }));
+    let seeds: string[] = [];
+    let ready = true;
+    try {
+      await sb("rpc/aviator_game_fill", { method: "POST", body: { _game: game, _keep: GAME_QUEUE } });
+      const rows = ((await sb(`aviator_game_queue?select=id,seed&game=eq.${game}&order=id.asc&limit=${count}`)) ?? []) as Array<{ seed: string }>;
+      seeds = rows.map((r) => String(r.seed));
+    } catch {
+      ready = false;
+    }
+    const next = seeds.map((seed, i): GamePrediction => {
+      const n = i + 1;
+      if (game === "keno") return { n, keno: kenoDrawOf(seed) };
+      if (game === "limbo") return { n, limbo: limboOf(seed, pct) };
+      if (game === "plinko") {
+        const slot = plinkoPathOf(seed).reduce((a, b) => a + b, 0);
+        const mult = Object.fromEntries((Object.keys(PLINKO_RISKS) as PlinkoRisk[]).map((r) => [r, plinkoTable(r, pct)[slot]!])) as Record<PlinkoRisk, number>;
+        return { n, plinko: { slot, mult } };
+      }
+      if (game === "balloon") {
+        const pop = balloonPopOf(seed, pct);
+        let safePumps = 0;
+        while (safePumps < BALLOON_STEPS && balloonMult(safePumps + 1) < pop) safePumps++;
+        return { n, balloon: { pop, safePumps } };
+      }
+      if (game === "mines") return { n, mines: seedOrder(seed, "mines", MINES_TILES) };
+      if (game === "tower")
+        return { n, tower: Object.fromEntries((Object.keys(TOWER_LEVELS) as TowerLevel[]).map((l) => [l, towerBombsOf(seed, l)])) as Record<TowerLevel, number[][]> };
+      return { n, chicken: Object.fromEntries((Object.keys(CHICKEN_LEVELS) as ChickenLevel[]).map((l) => [l, chickenHitOf(seed, l)])) as Record<ChickenLevel, number> };
+    });
+    return { games, game, next, ready };
+  });
+}
+
 const betWait = () => new Promise((r) => setTimeout(r, 40 + Math.random() * 80));
 
 /** Places a bet: Plinko and Limbo finish at once; the others start a game the player then moves in. */
@@ -1781,6 +1894,9 @@ export async function startBetGame(u: TgUser, start: BetGameStart, stakeRaw: num
     const g = aviator.betGames[id];
     const stake = Math.floor(Number(stakeRaw) || 0);
     let row = await ensureRow(u, aviator);
+    // Taken once the bet is allowed, and kept when saving has to be retried.
+    let seedCache: string | undefined;
+    const seedFor = async () => (seedCache ??= id === "tictactoe" ? randomBytes(32).toString("hex") : await takeGameSeed(id as PredictGame));
     for (let attempt = 0; attempt < 6; attempt++) {
       if (attempt > 0) row = (await readRow(u.id)) ?? row;
       const st = parseAviatorState(row.state);
@@ -1794,7 +1910,7 @@ export async function startBetGame(u: TgUser, start: BetGameStart, stakeRaw: num
       if (start.game === "plinko") {
         const risk: PlinkoRisk = start.risk in PLINKO_RISKS ? start.risk : "medium";
         const table = plinkoTable(risk, g.payoutPct);
-        const path = Array.from({ length: PLINKO_ROWS }, () => randomInt(0, 2));
+        const path = plinkoPathOf(await seedFor());
         const slot = path.reduce((a, b) => a + b, 0);
         const mult = table[slot]!;
         const win = betWin(g, stake, mult);
@@ -1804,7 +1920,7 @@ export async function startBetGame(u: TgUser, start: BetGameStart, stakeRaw: num
       }
       if (start.game === "limbo") {
         const target = Math.min(LIMBO_MAX, Math.max(LIMBO_MIN, Math.floor((Number(start.target) || 2) * 100) / 100));
-        const result = crashPoint(rng(), g.payoutPct, LIMBO_MAX * 10);
+        const result = limboOf(await seedFor(), g.payoutPct);
         const mult = result >= target ? target : 0;
         const win = mult > 0 ? betWin(g, stake, mult) : 0;
         const saved = await saveBet(u, row, coins - stake + win, win, { ...base, bets: { ...base.bets, won: base.bets.won + win } }, stake);
@@ -1819,7 +1935,7 @@ export async function startBetGame(u: TgUser, start: BetGameStart, stakeRaw: num
           .sort((a, b) => a - b);
         if (picks.length < 1 || picks.length > KENO_MAX_PICKS) throw new Error(`Pick between 1 and ${KENO_MAX_PICKS} numbers.`);
         const table = kenoTable(risk, picks.length, g.payoutPct);
-        const drawn = shuffledPick(KENO_NUMBERS, KENO_DRAW);
+        const drawn = kenoDrawOf(await seedFor());
         const hits = picks.filter((n) => drawn.includes(n)).length;
         const mult = table[hits] ?? 0;
         const win = mult > 0 ? betWin(g, stake, mult) : 0;
@@ -1836,20 +1952,19 @@ export async function startBetGame(u: TgUser, start: BetGameStart, stakeRaw: num
       let live: LiveBetGame;
       const gid = `${now}_${randomInt(0, 1_000_000_000)}`;
       if (start.game === "balloon") {
-        live = { id: gid, game: "balloon", stake, mode: "", step: 0, mult: 1, picks: [], started: now, secret: { pop: crashPoint(rng(), g.payoutPct) } };
+        live = { id: gid, game: "balloon", stake, mode: "", step: 0, mult: 1, picks: [], started: now, secret: { pop: balloonPopOf(await seedFor(), g.payoutPct) } };
       } else if (start.game === "tower") {
         const level: TowerLevel = start.level in TOWER_LEVELS ? start.level : "medium";
-        const L = TOWER_LEVELS[level];
-        const bombs = Array.from({ length: TOWER_FLOORS }, () => shuffledPick(L.tiles, L.bombs));
+        const bombs = towerBombsOf(await seedFor(), level);
         live = { id: gid, game: "tower", stake, mode: level, step: 0, mult: 1, picks: [], started: now, secret: { bombs } };
       } else if (start.game === "mines") {
         const m = Math.min(24, Math.max(1, Math.floor(Number(start.mines) || 3)));
-        live = { id: gid, game: "mines", stake, mode: String(m), step: 0, mult: 1, picks: [], started: now, secret: { mines: shuffledPick(MINES_TILES, m) } };
+        live = { id: gid, game: "mines", stake, mode: String(m), step: 0, mult: 1, picks: [], started: now, secret: { mines: minesOf(await seedFor(), m) } };
       } else if (start.game === "tictactoe") {
         live = { id: gid, game: "tictactoe", stake, mode: start.level, step: 0, mult: 1, picks: Array(9).fill(0), started: now };
       } else {
         const level: ChickenLevel = start.level in CHICKEN_LEVELS ? start.level : "medium";
-        live = { id: gid, game: "chicken", stake, mode: level, step: 0, mult: 1, picks: [], started: now };
+        live = { id: gid, game: "chicken", stake, mode: level, step: 0, mult: 1, picks: [], started: now, secret: { seed: await seedFor() } };
       }
       const saved = await saveBet(u, row, coins - stake, 0, { ...base, live }, stake);
       if (!saved) { await betWait(); continue; }
@@ -1955,7 +2070,8 @@ export async function betGameMove(u: TgUser, action: BetGameAction): Promise<Bet
         if (action.type !== "step") throw new Error("Cross the next lane or cash out.");
         const level = (live.mode in CHICKEN_LEVELS ? live.mode : "medium") as ChickenLevel;
         const lane = live.step + 1;
-        if (rng() >= CHICKEN_LEVELS[level].safe) out = await finish(0, { hitLane: lane });
+        const roll = sec.seed ? chickenRollOf(sec.seed, lane) : rng();
+        if (roll >= CHICKEN_LEVELS[level].safe) out = await finish(0, { hitLane: lane });
         else {
           const mult = chickenMult(level, lane, g.payoutPct);
           out = lane >= CHICKEN_LANES ? await finish(mult) : await keep({ ...live, step: lane, mult });

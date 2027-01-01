@@ -350,8 +350,8 @@ export interface LiveBetGame {
   /** Tiles picked so far (tower: one per floor, mines: opened tiles). Tic Tac Toe: the 9 cells. */
   picks: number[];
   started: number;
-  /** Server only: balloon pop point, tower bombs per floor, mine tiles. Never sent to the player. */
-  secret?: { pop?: number; bombs?: number[][]; mines?: number[] };
+  /** Server only: balloon pop point, tower bombs per floor, mine tiles, the Chicken Road seed. Never sent to the player. */
+  secret?: { pop?: number; bombs?: number[][]; mines?: number[]; seed?: string };
 }
 
 export interface BetGameStats {

@@ -4,6 +4,7 @@ import { planeArt } from "@/lib/aviator";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getAviatorPredictor } from "@/lib/aviator.functions";
+import { GamesPredictor } from "@/components/aviator/GamesPredictor";
 
 export const Route = createFileRoute("/predictor")({
   head: () => ({
@@ -37,6 +38,7 @@ function PredictorPage() {
   trackRef.current = track;
   const [now, setNow] = useState(Date.now());
   const busy = useRef(false);
+  const [mode, setMode] = useState<"flights" | "games">("flights");
 
   useEffect(() => {
     const wa = (window as any).Telegram?.WebApp;
@@ -63,11 +65,11 @@ function PredictorPage() {
   }, [initData, count, track]);
 
   useEffect(() => {
-    if (!initData) return;
+    if (!initData || mode !== "flights") return;
     load();
     const t = setInterval(load, 2000);
     return () => clearInterval(t);
-  }, [initData, load]);
+  }, [initData, load, mode]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 250);
@@ -93,13 +95,33 @@ function PredictorPage() {
         <p className="text-xs text-white/60">Admins only. Don't share these numbers or use them to bet.</p>
       </header>
 
-      {error && !view && (
+      {initData && (
+        <div className="mx-auto mb-4 flex max-w-md gap-1 rounded-2xl border border-white/10 bg-white/5 p-1">
+          {([["flights", "✈️ Flights"], ["games", "🎮 Games"]] as const).map(([m, text]) => (
+            <button
+              key={m}
+              onClick={() => setMode(m)}
+              className={`flex-1 rounded-xl py-2 text-sm font-bold ${mode === m ? "bg-amber-300 text-black" : "text-white/70"}`}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {mode === "games" && initData && (
+        <div className="mx-auto max-w-md">
+          <GamesPredictor initData={initData} />
+        </div>
+      )}
+
+      {mode === "flights" && error && !view && (
         <div className="mx-auto max-w-md rounded-2xl border border-red-400/40 bg-red-500/10 p-4 text-center text-sm">{error}</div>
       )}
 
-      {!error && !view && initData && <p className="text-center text-sm text-white/60">Loading…</p>}
+      {mode === "flights" && !error && !view && initData && <p className="text-center text-sm text-white/60">Loading…</p>}
 
-      {view && (
+      {mode === "flights" && view && (
         <div className="mx-auto max-w-md space-y-4">
           {view.planes.length > 1 && (
             <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-white/5 p-1">
