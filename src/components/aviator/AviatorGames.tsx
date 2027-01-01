@@ -1,4 +1,4 @@
-// Games tab: Balloon Bomb, Tower Rush, Mines, Plinko, Chicken Road, Limbo and Tic Tac Toe.
+// Games tab: Balloon Bomb, Tower Rush, Mines, Plinko, Chicken Road, Limbo, Tic Tac Toe and Lucky Keno.
 // Bets are typed in TON with a point (0.2, 1.2, 5.2). The server draws every outcome.
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -10,6 +10,11 @@ import {
   BET_GAME_INFO,
   CHICKEN_LANES,
   CHICKEN_LEVELS,
+  KENO_DRAW,
+  KENO_MAX_PICKS,
+  KENO_NUMBERS,
+  KENO_RISKS,
+  kenoTable,
   LIMBO_MAX,
   LIMBO_MIN,
   MINES_TILES,
@@ -31,6 +36,7 @@ import {
   type AviatorConfig,
   type BetGameId,
   type ChickenLevel,
+  type KenoRisk,
   type LiveBetGame,
   type PlinkoRisk,
   type TowerLevel,
@@ -129,6 +135,15 @@ function GameScreen({
   const [mines, setMines] = useState(3);
   const [risk, setRisk] = useState<PlinkoRisk>("medium");
   const [target, setTarget] = useState("2.00");
+  const [kenoRisk, setKenoRisk] = useState<KenoRisk>("medium");
+  const [kenoPicks, setKenoPicks] = useState<number[]>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem("lp-keno-picks") || "[]");
+      return Array.isArray(v) ? v.filter((n) => Number.isInteger(n) && n >= 0 && n < KENO_NUMBERS).slice(0, KENO_MAX_PICKS) : [];
+    } catch {
+      return [];
+    }
+  });
   const tttCfg = g.ttt ?? defaultTtt();
   const tttOn = TTT_LEVELS.filter((l) => tttCfg[l].enabled);
   const [tttPick, setTtt] = useState<TttLevel>("normal");
@@ -138,6 +153,13 @@ function GameScreen({
   const [busy, setBusy] = useState(false);
   const stake = tonToUnits(stakeText);
   useGameTune(id);
+
+  useEffect(() => {
+    if (id !== "keno") return;
+    try {
+      localStorage.setItem("lp-keno-picks", JSON.stringify(kenoPicks));
+    } catch {}
+  }, [id, kenoPicks]);
 
   useEffect(() => {
     try {
@@ -156,9 +178,14 @@ function GameScreen({
       else if (res === "draw") toast(`🤝 Draw. ${r.win > 0 ? `You get back ${fmtCoins(r.win)} TON.` : "No win this time."}`);
       else toast.error(`${info.emoji} The computer won. You played ${fmtCoins(r.stake)} TON.`);
     } else if (r.over) {
-      lpSound().sfx(r.win > 0 ? "win" : "lose");
-      if (r.win > 0) toast.success(`${info.emoji} You won ${fmtCoins(r.win)} TON (${fmtX(r.mult)})`);
-      else toast.error(`${info.emoji} No win this time. You played ${fmtCoins(r.stake)} TON.`);
+      const tell = () => {
+        lpSound().sfx(r.win > 0 ? "win" : "lose");
+        if (r.win > 0) toast.success(`${info.emoji} You won ${fmtCoins(r.win)} TON (${fmtX(r.mult)})`);
+        else toast.error(`${info.emoji} No win this time. You played ${fmtCoins(r.stake)} TON.`);
+      };
+      // Keno shows the numbers one by one first.
+      if (r.keno) window.setTimeout(tell, KENO_DRAW * KENO_STEP_MS + 150);
+      else tell();
     }
   };
 
@@ -168,6 +195,7 @@ function GameScreen({
     if (g.maxBet > 0 && stake > g.maxBet) return toast.error(`The biggest bet is ${fmtCoins(g.maxBet)} TON.`);
     if (stake > coins) return toast.error("Not enough TON for this bet.", { action: { label: "Top up", onClick: onBuy } });
     if (id === "tictactoe" && tttOn.length === 0) return toast.error("Tic Tac Toe is closed right now.");
+    if (id === "keno" && kenoPicks.length === 0) return toast.error("Pick at least one number first.");
     setBusy(true);
     setLast(null);
     lpSound().sfx(id === "plinko" ? "drop" : "bet");
@@ -179,11 +207,14 @@ function GameScreen({
           stake,
           level: id === "tower" ? tower : id === "tictactoe" ? ttt : chicken,
           mines,
-          risk,
+          risk: id === "keno" ? kenoRisk : risk,
           target: Number(target) || 2,
+          picks: id === "keno" ? kenoPicks : undefined,
         },
       });
       apply(r);
+      // Keep the button locked while the Keno numbers are drawn.
+      if (r.keno) await new Promise((ok) => setTimeout(ok, KENO_DRAW * KENO_STEP_MS));
     } catch (e) {
       toast.error(errText(e));
     } finally {
@@ -242,6 +273,19 @@ function GameScreen({
         {id === "chicken" && <ChickenBoard live={shown} ended={ended} level={(shown?.mode as ChickenLevel) || chicken} payoutPct={g.payoutPct} />}
         {id === "plinko" && <PlinkoBoard table={plinkoTable(risk, g.payoutPct)} last={last} />}
         {id === "tictactoe" && <TttBoard live={shown} ended={ended} busy={busy} onPick={(i) => move("pick", i)} />}
+        {id === "keno" && (
+          <KenoBoard
+            picks={kenoPicks}
+            table={kenoTable(kenoRisk, Math.max(1, kenoPicks.length), g.payoutPct)}
+            last={last}
+            locked={busy}
+            onToggle={(n) => {
+              setLast(null);
+              setKenoPicks((p) => (p.includes(n) ? p.filter((x) => x !== n) : p.length >= KENO_MAX_PICKS ? p : [...p, n].sort((a, b) => a - b)));
+              lpSound().sfx("pick", n % 8);
+            }}
+          />
+        )}
         {id === "limbo" && <LimboBoard last={last} target={Number(target) || 2} payoutPct={g.payoutPct} />}
 
         {running && live && id !== "tictactoe" && (
@@ -277,6 +321,34 @@ function GameScreen({
             </div>
           )}
           {id === "plinko" && <Choice label="Risk" value={risk} options={Object.entries(PLINKO_RISKS)} onChange={(v) => setRisk(v as PlinkoRisk)} />}
+          {id === "keno" && (
+            <div className="space-y-2">
+              <Choice label="Risk" value={kenoRisk} options={Object.entries(KENO_RISKS)} onChange={(v) => setKenoRisk(v as KenoRisk)} />
+              <div className="flex items-center gap-2">
+                <p className="flex-1 text-xs font-bold text-slate-300">
+                  Picked {kenoPicks.length}/{KENO_MAX_PICKS}
+                </p>
+                <button
+                  onClick={() => {
+                    setLast(null);
+                    const n = kenoPicks.length || 5;
+                    const all = Array.from({ length: KENO_NUMBERS }, (_, i) => i);
+                    for (let i = all.length - 1; i > 0; i--) {
+                      const j = Math.floor(Math.random() * (i + 1));
+                      [all[i], all[j]] = [all[j]!, all[i]!];
+                    }
+                    setKenoPicks(all.slice(0, n).sort((a, b) => a - b));
+                  }}
+                  className="rounded-lg bg-white/10 px-3 py-1.5 text-[11px] font-bold"
+                >
+                  🎲 Random
+                </button>
+                <button onClick={() => (setLast(null), setKenoPicks([]))} disabled={kenoPicks.length === 0} className="rounded-lg bg-white/10 px-3 py-1.5 text-[11px] font-bold disabled:opacity-40">
+                  Clear
+                </button>
+              </div>
+            </div>
+          )}
           {id === "mines" && <Choice label="Mines" value={String(mines)} options={[1, 3, 5, 10, 20].map((n) => [String(n), String(n)])} onChange={(v) => setMines(Number(v))} />}
           {id === "limbo" && (
             <label className="block">
@@ -329,7 +401,7 @@ function GameScreen({
             onClick={play}
             className="w-full rounded-2xl bg-gradient-to-b from-[#ff4d6a] to-[#c3132f] py-3.5 font-display text-lg text-white shadow-[0_6px_18px_rgba(255,45,85,0.35)] disabled:opacity-50"
           >
-            {busy ? "…" : id === "plinko" ? "Drop ball" : id === "limbo" ? "Launch" : "Start"} · {stake > 0 ? fmtCoins(stake) : "0.00"} TON
+            {busy ? "…" : id === "plinko" ? "Drop ball" : id === "limbo" ? "Launch" : id === "keno" ? "Draw" : "Start"} · {stake > 0 ? fmtCoins(stake) : "0.00"} TON
           </button>
           {g.maxWin > 0 && <p className="text-center text-[10px] text-slate-500">Most one bet can win: {fmtCoins(g.maxWin)} TON</p>}
         </section>
@@ -497,6 +569,82 @@ function PlinkoBoard({ table, last }: { table: number[]; last: Outcome | null })
         ))}
       </div>
       <ResultLine ended={last?.plinko ? last : null} />
+    </div>
+  );
+}
+
+const KENO_STEP_MS = 120;
+
+function KenoBoard({ picks, table, last, locked, onToggle }: { picks: number[]; table: number[]; last: Outcome | null; locked: boolean; onToggle: (n: number) => void }) {
+  const r = last?.keno;
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (!r) return setShown(0);
+    setShown(0);
+    let n = 0;
+    const t = window.setInterval(() => {
+      n++;
+      setShown(n);
+      lpSound().sfx("tick", n);
+      if (n >= r.drawn.length) window.clearInterval(t);
+    }, KENO_STEP_MS);
+    return () => window.clearInterval(t);
+  }, [r]);
+  const mine = r ? r.picks : picks;
+  const drawnNow = r ? r.drawn.slice(0, shown) : [];
+  const hitsNow = mine.filter((n) => drawnNow.includes(n)).length;
+  const done = !!r && shown >= r.drawn.length;
+  const rows = r ? r.table : table;
+  return (
+    <div>
+      <div className="grid grid-cols-8 gap-1.5">
+        {Array.from({ length: KENO_NUMBERS }, (_, n) => {
+          const picked = mine.includes(n);
+          const drawn = drawnNow.includes(n);
+          const cls =
+            picked && drawn
+              ? "lp-pop border-emerald-300 bg-gradient-to-b from-emerald-300 to-emerald-600 text-[#03210f] shadow-[0_0_12px_rgba(52,211,153,0.6)]"
+              : drawn
+                ? "lp-pop border-sky-300/60 bg-sky-500/25 text-sky-100"
+                : picked
+                  ? "border-amber-300 bg-gradient-to-b from-amber-200 to-amber-500 text-[#2a1600]"
+                  : "border-white/10 bg-white/[0.04] text-slate-300";
+          return (
+            <button
+              key={n}
+              disabled={locked || (!!r && !done)}
+              onClick={() => onToggle(n)}
+              aria-pressed={picked}
+              className={`aspect-square rounded-lg border text-[13px] font-black tabular-nums transition active:scale-95 ${cls}`}
+            >
+              {picked && drawn ? "💎" : n + 1}
+            </button>
+          );
+        })}
+      </div>
+      {mine.length > 0 ? (
+        <div className="mt-3 flex gap-1 overflow-x-auto pb-1">
+          {rows.map((m, h) => (
+            <div
+              key={h}
+              className={`min-w-[44px] flex-1 rounded-lg px-1 py-1 text-center ${
+                r && done && h === r.hits ? (m > 0 ? "bg-emerald-400 text-[#03210f]" : "bg-rose-500/40 text-rose-100") : r && h === hitsNow ? "bg-white/15 text-white" : "bg-white/[0.04] text-slate-300"
+              }`}
+            >
+              <p className="text-[9px] font-bold opacity-80">{h} hit{h === 1 ? "" : "s"}</p>
+              <p className="text-[11px] font-black">{m > 0 ? fmtX(m) : "–"}</p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-3 text-center text-sm text-slate-400">Tap up to {KENO_MAX_PICKS} numbers. {KENO_DRAW} of the {KENO_NUMBERS} get drawn. The more you hit, the more you win.</p>
+      )}
+      {r && (
+        <p className="mt-2 text-center text-xs font-bold text-slate-300">
+          {done ? `${r.hits} of ${r.picks.length} hit` : `Drawing… ${shown}/${r.drawn.length} · ${hitsNow} hit`}
+        </p>
+      )}
+      {done && <ResultLine ended={last} />}
     </div>
   );
 }

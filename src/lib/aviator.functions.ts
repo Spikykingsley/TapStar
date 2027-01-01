@@ -486,7 +486,7 @@ export const getAviatorPredictor = createServerFn({ method: "POST" })
 /* ---------- Games tab ---------- */
 
 export const startAviatorBetGameFn = createServerFn({ method: "POST" })
-  .inputValidator((d: { initData: string; game: string; stake: number; level?: string; mines?: number; risk?: string; target?: number }) => ({
+  .inputValidator((d: { initData: string; game: string; stake: number; level?: string; mines?: number; risk?: string; target?: number; picks?: number[] }) => ({
     initData: String(d?.initData ?? ""),
     game: String(d?.game ?? ""),
     stake: Math.floor(Number(d?.stake) || 0),
@@ -494,6 +494,7 @@ export const startAviatorBetGameFn = createServerFn({ method: "POST" })
     mines: Math.floor(Number(d?.mines) || 3),
     risk: String(d?.risk ?? "medium"),
     target: Number(d?.target) || 2,
+    picks: Array.isArray(d?.picks) ? d.picks.slice(0, 10).map((n) => Math.floor(Number(n) || 0)) : [],
   }))
   .handler(async ({ data }) => {
     const s = await import("./aviator.server");
@@ -504,6 +505,7 @@ export const startAviatorBetGameFn = createServerFn({ method: "POST" })
       : g === "chicken" ? { game: "chicken" as const, level: data.level as any }
       : g === "plinko" ? { game: "plinko" as const, risk: data.risk as any }
       : g === "limbo" ? { game: "limbo" as const, target: data.target }
+      : g === "keno" ? { game: "keno" as const, risk: (["low", "medium", "high"].includes(data.risk) ? data.risk : "medium") as "low" | "medium" | "high", picks: data.picks }
       : g === "balloon" ? { game: "balloon" as const }
       : g === "tictactoe" ? { game: "tictactoe" as const, level: (data.level === "hard" ? "hard" : "normal") as "normal" | "hard" }
       : null;

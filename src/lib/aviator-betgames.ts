@@ -2,8 +2,8 @@
 // Every amount is in stored units (see setAviatorUnits in ./aviator): the screens show them as TON.
 // The server draws every outcome; the secret part of a running game never leaves the server.
 
-export type BetGameId = "balloon" | "tower" | "mines" | "plinko" | "chicken" | "limbo" | "tictactoe";
-export const BET_GAME_IDS: BetGameId[] = ["balloon", "tower", "mines", "plinko", "chicken", "limbo", "tictactoe"];
+export type BetGameId = "balloon" | "tower" | "mines" | "plinko" | "chicken" | "limbo" | "tictactoe" | "keno";
+export const BET_GAME_IDS: BetGameId[] = ["balloon", "tower", "mines", "plinko", "chicken", "limbo", "tictactoe", "keno"];
 
 export const BET_GAME_INFO: Record<BetGameId, { name: string; emoji: string; blurb: string }> = {
   balloon: { name: "Balloon Bomb", emoji: "🎈", blurb: "Pump the balloon and cash out before it pops" },
@@ -13,6 +13,7 @@ export const BET_GAME_INFO: Record<BetGameId, { name: string; emoji: string; blu
   chicken: { name: "Chicken Road", emoji: "🐔", blurb: "Cross lane by lane before you get hit" },
   limbo: { name: "Limbo", emoji: "🚀", blurb: "Pick a target and see if the rocket goes past it" },
   tictactoe: { name: "Tic Tac Toe", emoji: "❌", blurb: "Get three in a row before the computer does" },
+  keno: { name: "Lucky Keno", emoji: "🎱", blurb: "Pick up to 10 numbers and see how many are drawn" },
 };
 
 export interface BetGameSettings {
@@ -229,6 +230,55 @@ export const PLINKO_RISKS: Record<PlinkoRisk, string> = { low: "Low", medium: "M
 
 export const LIMBO_MIN = 1.01;
 export const LIMBO_MAX = 1000;
+
+/* ---------- Lucky Keno: 40 numbers, the player picks 1–10, the server draws 10 ---------- */
+
+export const KENO_NUMBERS = 40;
+export const KENO_DRAW = 10;
+export const KENO_MAX_PICKS = 10;
+/** Biggest multiplier on any Keno table. */
+export const KENO_CAP = 1000;
+export type KenoRisk = "low" | "medium" | "high";
+export const KENO_RISKS: Record<KenoRisk, string> = { low: "Low", medium: "Medium", high: "High" };
+/** From how many hits (share of picks) a table starts paying, and how steeply wins grow. */
+const KENO_SHAPE: Record<KenoRisk, { from: number; steep: number }> = {
+  low: { from: 0.3, steep: 0.55 },
+  medium: { from: 0.45, steep: 0.75 },
+  high: { from: 0.6, steep: 0.95 },
+};
+
+/** Chance of exactly h hits with k picks. */
+export function kenoChance(k: number, h: number): number {
+  if (h < 0 || h > k || h > KENO_DRAW || KENO_DRAW - h > KENO_NUMBERS - k) return 0;
+  return (binom(k, h) * binom(KENO_NUMBERS - k, KENO_DRAW - h)) / binom(KENO_NUMBERS, KENO_DRAW);
+}
+
+/** Multiplier for 0..picks hits, scaled so the long-run payout matches the admin's percent. */
+export function kenoTable(risk: KenoRisk, picks: number, payoutPct: number): number[] {
+  const k = Math.min(KENO_MAX_PICKS, Math.max(1, Math.floor(picks)));
+  const shape = KENO_SHAPE[risk] ?? KENO_SHAPE.medium;
+  const from = Math.max(1, Math.ceil(k * shape.from));
+  const chance = Array.from({ length: k + 1 }, (_, h) => kenoChance(k, h));
+  const base: number[] = [];
+  let top = 0;
+  for (let h = 0; h <= k; h++) {
+    const b = h >= from && chance[h]! > 0 ? Math.pow(chance[h]!, -shape.steep) : 0;
+    top = Math.max(top, b);
+    base.push(h >= from ? top : 0);
+  }
+  const target = payoutPct / 100;
+  const ev = (sc: number) => base.reduce((a, b, h) => a + chance[h]! * Math.min(KENO_CAP, b * sc), 0);
+  // Find the scale that pays back the admin's percent while no win passes the cap.
+  let lo = 0;
+  let hi = 1;
+  while (ev(hi) < target && hi < 1e12) hi *= 2;
+  for (let i = 0; i < 80; i++) {
+    const mid = (lo + hi) / 2;
+    if (ev(mid) < target) lo = mid;
+    else hi = mid;
+  }
+  return base.map((b) => floor2(Math.min(KENO_CAP, b * lo)));
+}
 
 /** Balloon multipliers, one per pump. */
 export const BALLOON_STEPS = 60;

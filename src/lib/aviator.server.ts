@@ -61,6 +61,12 @@ import {
   crashPoint,
   minesMult,
   plinkoTable,
+  kenoTable,
+  KENO_DRAW,
+  KENO_MAX_PICKS,
+  KENO_NUMBERS,
+  KENO_RISKS,
+  type KenoRisk,
   publicLive,
   towerMult,
   TTT_LEVELS,
@@ -1712,7 +1718,8 @@ export type BetGameStart =
   | { game: "chicken"; level: ChickenLevel }
   | { game: "plinko"; risk: PlinkoRisk }
   | { game: "limbo"; target: number }
-  | { game: "tictactoe"; level: TttLevel };
+  | { game: "tictactoe"; level: TttLevel }
+  | { game: "keno"; risk: KenoRisk; picks: number[] };
 
 export type BetGameAction = { type: "pump" } | { type: "step" } | { type: "pick"; index: number } | { type: "cashout" };
 
@@ -1730,6 +1737,8 @@ export interface BetGameOutcome {
   reveal?: { pop?: number; bombs?: number[][]; mines?: number[]; hitLane?: number; ttt?: { result: "win" | "draw" | "lose"; line?: number[] } };
   plinko?: { path: number[]; slot: number; table: number[] };
   limbo?: { result: number; target: number };
+  /** Numbers are 0–39 (shown as 1–40). */
+  keno?: { picks: number[]; drawn: number[]; hits: number; table: number[]; risk: KenoRisk };
   player: AviatorPlayerView;
 }
 
@@ -1801,6 +1810,22 @@ export async function startBetGame(u: TgUser, start: BetGameStart, stakeRaw: num
         const saved = await saveBet(u, row, coins - stake + win, win, { ...base, bets: { ...base.bets, won: base.bets.won + win } }, stake);
         if (!saved) { await betWait(); continue; }
         return { game: id, stake, mult, win, over: true, limbo: { result, target }, player: view(saved) };
+      }
+
+      if (start.game === "keno") {
+        const risk: KenoRisk = start.risk in KENO_RISKS ? start.risk : "medium";
+        const picks = [...new Set((Array.isArray(start.picks) ? start.picks : []).map((n) => Math.floor(Number(n))))]
+          .filter((n) => Number.isInteger(n) && n >= 0 && n < KENO_NUMBERS)
+          .sort((a, b) => a - b);
+        if (picks.length < 1 || picks.length > KENO_MAX_PICKS) throw new Error(`Pick between 1 and ${KENO_MAX_PICKS} numbers.`);
+        const table = kenoTable(risk, picks.length, g.payoutPct);
+        const drawn = shuffledPick(KENO_NUMBERS, KENO_DRAW);
+        const hits = picks.filter((n) => drawn.includes(n)).length;
+        const mult = table[hits] ?? 0;
+        const win = mult > 0 ? betWin(g, stake, mult) : 0;
+        const saved = await saveBet(u, row, coins - stake + win, win, { ...base, bets: { ...base.bets, won: base.bets.won + win } }, stake);
+        if (!saved) { await betWait(); continue; }
+        return { game: id, stake, mult, win, over: true, keno: { picks, drawn, hits, table, risk }, player: view(saved) };
       }
 
       if (start.game === "tictactoe") {
