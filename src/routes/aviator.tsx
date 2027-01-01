@@ -132,6 +132,8 @@ const STYLES = `
     linear-gradient(180deg, #0e1640 0%, #0a0f2c 60%, #090c22 100%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 18px 50px rgba(0,0,0,.5);
 }
+@keyframes lp-scroll { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+.lp-scroll { animation: lp-scroll linear infinite; will-change: transform; }
 .lp-glow { filter: drop-shadow(0 0 1.6px #ff2d55); }
 .lp-mult { text-shadow: 0 0 24px rgba(255,255,255,.35), 0 4px 0 rgba(0,0,0,.25); }
 @keyframes lp-bob { 0%,100% { transform: translate(-30%,-70%) rotate(-4deg) } 50% { transform: translate(-30%,-76%) rotate(-7deg) } }
@@ -148,7 +150,7 @@ const STYLES = `
 @keyframes lp-draw { from { stroke-dasharray: 400; stroke-dashoffset: 400 } to { stroke-dasharray: 400; stroke-dashoffset: 0 } }
 .lp-draw { animation: lp-draw 1.6s ease-out infinite; }
 .lv-aviator section, .lv-aviator nav > div { box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 18px 50px rgba(0,0,0,.4); }
-@media (prefers-reduced-motion: reduce) { .lp-bob, .lp-pulse, .lp-draw, .lp-flyaway { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .lp-scroll, .lp-bob, .lp-pulse, .lp-draw, .lp-flyaway { animation: none !important; } }
 
 /* Loading screen */
 @keyframes lv-spin { to { transform: rotate(360deg) } }

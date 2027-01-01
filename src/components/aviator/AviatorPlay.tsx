@@ -14,6 +14,7 @@ import {
   claimAviatorCashbackFn,
   catchAviatorRainFn,
 } from "@/lib/aviator.functions";
+import { AviatorScenery } from "./AviatorScenery";
 import { crashFromHex, fmtCoins, fmtX, tonToUnits, unitsToTon, multAt, msToMult, type AviatorConfig, planeArt } from "@/lib/aviator";
 
 type Live = Awaited<ReturnType<typeof aviatorLiveFn>>;
@@ -292,7 +293,7 @@ function Sky({
 
   return (
     <section className="lp-sky relative aspect-[100/62] overflow-hidden rounded-[26px] border border-white/10">
-      <div className="lp-stars pointer-events-none absolute inset-0" />
+      <AviatorScenery track={track} moving={phase === "flying"} />
       <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
         <defs>
           <linearGradient id="lp-area" x1="0" x2="0" y1="0" y2="1">
