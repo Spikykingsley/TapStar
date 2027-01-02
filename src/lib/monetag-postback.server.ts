@@ -4,9 +4,9 @@
 // A click marks that ad session as tapped (must_click → false), which lets a "Must click inside ad" session pay.
 import { timingSafeEqual } from "node:crypto";
 
-type Section = "spin" | "casino" | "arcade" | "aviator";
+type Section = "spin" | "casino" | "arcade" | "aviator" | "battle";
 
-const YMID = /^(spin|casino|arcade|aviator)_\d{10,16}_[a-f0-9]{32}$/;
+const YMID = /^(spin|casino|arcade|aviator|battle)_\d{10,16}_[a-f0-9]{32}$/;
 
 function sameToken(a: string, b: string): boolean {
   if (!a || !b || a.length !== b.length) return false;
@@ -17,6 +17,7 @@ async function host(section: Section) {
   if (section === "spin") return import("./spin-host.server");
   if (section === "casino") return import("./casino-host.server");
   if (section === "aviator") return import("./aviator-host.server");
+  if (section === "battle") return import("./battle-host.server");
   return import("./arcade-host.server");
 }
 

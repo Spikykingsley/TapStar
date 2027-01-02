@@ -278,7 +278,7 @@ function AdScripts() {
 /** TapStar's own ads stay off the Perfect Spin, Casino, Arcade and Aviator spaces, which have their own ad blocks. */
 function MainAppAds() {
   const path = useRouterState({ select: (st) => st.location.pathname });
-  if (path === "/spin" || path.startsWith("/spin/") || path === "/casino" || path.startsWith("/casino/") || path === "/arcade" || path.startsWith("/arcade/") || path === "/aviator" || path.startsWith("/aviator/") || path === "/predictor") return null;
+  if (path === "/spin" || path.startsWith("/spin/") || path === "/casino" || path.startsWith("/casino/") || path === "/arcade" || path.startsWith("/arcade/") || path === "/aviator" || path.startsWith("/aviator/") || path === "/battle" || path.startsWith("/battle/") || path === "/predictor") return null;
   return (
     <>
       <AdScripts />
@@ -291,7 +291,7 @@ function MainAppAds() {
 function Gate() {
   const tg = useTelegram();
   const path = useRouterState({ select: (st) => st.location.pathname });
-  const open = ["/privacy", "/terms", "/about", "/preview", "/spin", "/casino", "/arcade", "/aviator", "/predictor"].includes(path);
+  const open = ["/privacy", "/terms", "/about", "/preview", "/spin", "/casino", "/arcade", "/aviator", "/battle", "/predictor"].includes(path);
   if (tg.ready && tg.needsLogin && !open) {
     if (path === "/") return <PublicWebsite />;
     return <WebLogin />;

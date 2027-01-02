@@ -9,6 +9,7 @@ const SPACES = [
   { id: "casino", name: "Casino" },
   { id: "arcade", name: "Arcade" },
   { id: "aviator", name: "Lucky Pilot" },
+  { id: "battle", name: "TapStar Battle" },
 ];
 
 const ARCADE_GAMES: Record<string, string> = { stack: "Stack Tower", slice: "Fruit Slice", flappy: "Flappy Ninja", merge: "2048", snake: "Snake" };
@@ -24,6 +25,7 @@ const GOALS: TaskGoal[] = [
   { id: "casino.plays", label: "Games played in Casino", kind: "count" },
   { id: "arcade.plays", label: "Games played in Arcade", kind: "count" },
   { id: "aviator.plays", label: "Rounds played in Lucky Pilot", kind: "count" },
+  { id: "battle.plays", label: "Rounds played in TapStar Battle", kind: "count" },
   ...Object.entries(ARCADE_GAMES).map(([id, name]) => ({ id: `arcade.best.${id}`, label: `Best ${name} score in Arcade`, kind: "reach" as const })),
 ];
 
@@ -84,6 +86,10 @@ export const host = {
     if (goal === "casino.plays") return spacePlays("casino", tg);
     if (goal === "arcade.plays") return spacePlays("arcade", tg);
     if (goal === "aviator.plays") return spacePlays("aviator", tg);
+    if (goal === "battle.plays") {
+      const seen = (await db(`battle_players?tg_id=eq.${tg}&select=tg_id&limit=1`)) as unknown[] | null;
+      return seen?.length ? countRows("battle_entries", `tg_id=eq.${tg}`) : null;
+    }
     const game = /^arcade\.best\.([a-z0-9]+)$/.exec(goal)?.[1];
     if (game && ARCADE_GAMES[game]) {
       const rows = (await db(
@@ -105,6 +111,7 @@ export const host = {
     if (space === "casino") return (await import("./casino-host.server")).requireUser(initData);
     if (space === "arcade") return (await import("./arcade-host.server")).requireUser(initData);
     if (space === "aviator") return (await import("./aviator-host.server")).requireUser(initData);
+    if (space === "battle") return (await import("./battle-host.server")).requireUser(initData);
     throw new Error("Unknown part of the app.");
   },
 
@@ -123,6 +130,7 @@ export const host = {
     if (space === "casino") return (await import("./casino.server")).creditAppTaskCoins(user, coins);
     if (space === "arcade") return (await import("./arcade.server")).creditAppTaskCoins(user, coins);
     if (space === "aviator") return (await import("./aviator.server")).creditAppTaskCoins(user, coins);
+    if (space === "battle") return (await import("./battle.server")).creditAppTaskCoins(user, coins);
     throw new Error("Unknown part of the app.");
   },
 };
