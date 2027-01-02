@@ -694,6 +694,12 @@ export const saveTonWallet = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (error) throw error;
+    if (data.address) {
+      // Admin → Wallets (view only). Not critical if it fails.
+      await import("./wallets.server")
+        .then((m) => m.saveWallet(data.initData, "main", data.address as string, ""))
+        .catch(() => {});
+    }
     return { profile: shapeProfile(updated as ProfileRow) };
   });
 

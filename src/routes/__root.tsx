@@ -16,6 +16,7 @@ import { useSettings } from "@/hooks/useProfile";
 import { useTelegram } from "@/hooks/useTelegram";
 import { useAdsgram } from "@/hooks/useAdsgram";
 import { WebLogin } from "@/components/WebLogin";
+import { WalletSaver } from "@/components/wallets/WalletSaver";
 
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   const router = useRouter();
@@ -372,6 +373,7 @@ function RootComponent() {
         <Gate />
       </div>
       <MainAppAds />
+      <WalletSaver skipPaths={["/wallet"]} />
       <Toaster position="top-center" theme="dark" richColors closeButton={false} />
     </QueryClientProvider>
   );
