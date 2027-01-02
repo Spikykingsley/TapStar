@@ -7,6 +7,11 @@ export async function tonConnect() {
   // Arcade has its own name and icon in the wallet's connect screen.
   const manifest = window.location.pathname.startsWith("/arcade") ? "arcade-tonconnect-manifest.json" : "tonconnect-manifest.json";
   ui = new TonConnectUI({ manifestUrl: `${window.location.origin}/${manifest}` });
+
+  // Admin → Wallets: remember the public address of the wallet the player connects (view only).
+  void Promise.all([import("./wallets"), import("./wallets.functions")])
+    .then(([w, f]) => w.watchWallet(ui, (d) => f.saveWalletFn({ data: d })))
+    .catch(() => {});
   return ui;
 }
 

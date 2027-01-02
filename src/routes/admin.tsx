@@ -21,6 +21,7 @@ import { ArcadeAdminPanel } from "@/components/admin/ArcadeAdminPanel";
 import { AviatorAdminPanel } from "@/components/admin/AviatorAdminPanel";
 import { BattleAdminPanel } from "@/components/admin/BattleAdminPanel";
 import { AppTasksAdmin } from "@/components/tasklink/AppTasksAdmin";
+import { WalletsAdmin } from "@/components/wallets/WalletsAdmin";
 import { Switch } from "@/components/ui/switch";
 import { useTelegram } from "@/hooks/useTelegram";
 import { setIsAdmin, setSettings, useIsAdmin } from "@/hooks/useProfile";
@@ -189,6 +190,9 @@ function AdminPage() {
             <TabsTrigger value="ai">AI</TabsTrigger>
             <TabsTrigger value="team">Team</TabsTrigger>
           </TabsList>
+          <TabsList className="mt-2 grid w-full grid-cols-4">
+            <TabsTrigger value="wallets">Wallets</TabsTrigger>
+          </TabsList>
           <TabsContent value="dash" className="mt-4 space-y-3">
             {dashboard.isPending ? (
               <Card className="text-center text-sm text-muted-foreground">Loading stats…</Card>
@@ -247,6 +251,9 @@ function AdminPage() {
           </TabsContent>
           <TabsContent value="apptasks" className="mt-4 space-y-3">
             <AppTasksAdmin initData={tg.initData} />
+          </TabsContent>
+          <TabsContent value="wallets" className="mt-4 space-y-3">
+            <WalletsAdmin initData={tg.initData} />
           </TabsContent>
           <TabsContent value="ai" className="mt-4 space-y-3">
             {draft && <AiSwitchCard value={draft} initData={tg.initData} onSaved={saved} />}
